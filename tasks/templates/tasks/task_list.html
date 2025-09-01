@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ToDo App</title>
+</head>
+<body style="font-family: Arial, sans-serif; background: #f5f6fa; margin: 0; padding: 0;">
+
+    <div style="max-width: 600px; margin: 40px auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
+        
+        <h1 style="text-align: center; color: #2c3e50;">📝 My Tasks</h1>
+
+        <div style="text-align: center; margin-bottom: 20px;">
+            <a href="{% url 'task_create' %}" 
+               style="display: inline-block; background: #3498db; color: white; text-decoration: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; transition: 0.3s;">
+               ➕ Add Task
+            </a>
+        </div>
+
+        <ul style="list-style: none; padding: 0;">
+            {% for task in tasks %}
+                <li style="background: #ecf0f1; margin: 10px 0; padding: 12px 15px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 16px; color: #2c3e50;">{{ task.title }}</span>
+                    <div>
+                        <a href="{% url 'task_update' task.id %}" 
+                           style="background: #f39c12; color: white; padding: 6px 12px; border-radius: 6px; text-decoration: none; font-size: 14px; margin-right: 5px; transition: 0.3s;">
+                           ✏️ Edit
+                        </a>
+                        <a href="{% url 'task_delete' task.id %}" 
+                           style="background: #e74c3c; color: white; padding: 6px 12px; border-radius: 6px; text-decoration: none; font-size: 14px; transition: 0.3s;">
+                           🗑 Delete
+                        </a>
+                    </div>
+                </li>
+            {% empty %}
+                <li style="text-align: center; color: #7f8c8d; padding: 15px;">No tasks yet.</li>
+            {% endfor %}
+        </ul>
+
+    </div>
+
+</body>
+</html>
