@@ -1,6 +1,11 @@
+import os
 import pymysql
 from decouple import config
+
 pymysql.install_as_MySQLdb()
+
+# BASE_DIR as string path
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 DATABASES = {
     'default': {
@@ -14,9 +19,9 @@ DATABASES = {
 }
 
 DEBUG = True
-ALLOWED_HOSTS = [] 
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '0.0.0.0', '<your-EC2-public-IP>']
 
-ROOT_URLCONF = 'config.urls'  
+ROOT_URLCONF = 'config.urls'
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -54,6 +59,8 @@ TEMPLATES = [
     },
 ]
 
-STATIC_URL = '/static/'
-
 SECRET_KEY = config("SECRET_KEY")
+
+# STATIC settings for production
+STATIC_URL = '/static/'
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
