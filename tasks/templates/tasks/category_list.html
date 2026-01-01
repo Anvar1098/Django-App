@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+
+{% block title %}Categories - ToDo App{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="mb-0"><i class="bi bi-folder"></i> Categories</h1>
+    <div class="btn-group" role="group">
+        <a href="{% url 'category_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> Add Category
+        </a>
+        <a href="{% url 'task_list' %}" class="btn btn-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Tasks
+        </a>
+    </div>
+</div>
+
+{% if categories %}
+    <div class="row g-3">
+        {% for category in categories %}
+            <div class="col-md-6 col-lg-4">
+                <div class="card task-card" style="border-left: 4px solid {{ category.color }};">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center gap-3">
+                                <div style="width: 40px; height: 40px; background: {{ category.color }}; border-radius: 8px;"></div>
+                                <h5 class="mb-0">{{ category.name }}</h5>
+                            </div>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <a href="{% url 'category_update' category.id %}" class="btn btn-warning">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="{% url 'category_delete' category.id %}" class="btn btn-danger">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-folder-x" style="font-size: 3rem; color: #ccc;"></i>
+            <p class="text-muted mt-3">No categories yet. Create one to organize your tasks!</p>
+            <a href="{% url 'category_create' %}" class="btn btn-primary mt-2">
+                <i class="bi bi-plus-circle"></i> Create Category
+            </a>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}

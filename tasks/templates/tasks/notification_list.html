@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+
+{% block title %}Notifications - ToDo App{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="mb-0"><i class="bi bi-bell"></i> Notifications</h1>
+    <div class="btn-group" role="group">
+        {% if unread_count > 0 %}
+            <form method="post" action="{% url 'notification_mark_all_read' %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-all"></i> Mark All as Read
+                </button>
+            </form>
+        {% endif %}
+        <a href="{% url 'task_list' %}" class="btn btn-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Tasks
+        </a>
+    </div>
+</div>
+
+{% if notifications %}
+    <div class="list-group">
+        {% for notification in notifications %}
+            <div class="list-group-item {% if not notification.is_read %}bg-light{% endif %}">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <i class="bi bi-{% if notification.notification_type == 'TASK_OVERDUE' %}exclamation-triangle-fill text-danger
+                            {% elif notification.notification_type == 'TASK_DUE' %}calendar-check text-warning
+                            {% elif notification.notification_type == 'TASK_DUE_SOON' %}clock text-info
+                            {% elif notification.notification_type == 'TASK_COMPLETED' %}check-circle-fill text-success
+                            {% else %}bell text-primary{% endif %}"></i>
+                            <strong class="{% if not notification.is_read %}fw-bold{% endif %}">
+                                {{ notification.get_notification_type_display }}
+                            </strong>
+                            {% if not notification.is_read %}
+                                <span class="badge bg-primary">New</span>
+                            {% endif %}
+                        </div>
+                        <p class="mb-1">{{ notification.message }}</p>
+                        {% if notification.task %}
+                            <small class="text-muted">
+                                <a href="{% url 'task_detail' notification.task.id %}" class="text-decoration-none">
+                                    View Task: {{ notification.task.title }}
+                                </a>
+                            </small>
+                        {% endif %}
+                        <div class="mt-2">
+                            <small class="text-muted">
+                                {{ notification.created_at|date:"F d, Y H:i" }}
+                            </small>
+                        </div>
+                    </div>
+                    <div class="btn-group btn-group-sm ms-3" role="group">
+                        {% if not notification.is_read %}
+                            <a href="{% url 'notification_mark_read' notification.id %}" class="btn btn-success">
+                                <i class="bi bi-check"></i> Mark Read
+                            </a>
+                        {% endif %}
+                        <form method="post" action="{% url 'notification_delete' notification.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger btn-sm">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-bell-slash" style="font-size: 3rem; color: #ccc;"></i>
+            <p class="text-muted mt-3">No notifications yet.</p>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
+

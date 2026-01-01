@@ -1,0 +1,364 @@
+{% extends 'base.html' %}
+
+{% block title %}My Profile - ToDo App{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="mb-0"><i class="bi bi-person-circle"></i> My Profile</h1>
+    <div class="btn-group" role="group">
+        <a href="{% url 'user_profile_edit' %}" class="btn btn-primary">
+            <i class="bi bi-pencil"></i> Edit Profile
+        </a>
+        <a href="{% url 'task_list' %}" class="btn btn-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Tasks
+        </a>
+    </div>
+</div>
+
+<!-- User Information Card with Profile Image -->
+<div class="card mb-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0"><i class="bi bi-info-circle"></i> Account Information</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3 text-center mb-3 mb-md-0">
+                {% if profile.profile_image %}
+                    <img src="{{ profile.profile_image.url }}" alt="Profile Image" 
+                         class="img-thumbnail rounded-circle" 
+                         style="width: 150px; height: 150px; object-fit: cover;">
+                {% else %}
+                    <div class="rounded-circle bg-secondary d-flex align-items-center justify-content-center mx-auto" 
+                         style="width: 150px; height: 150px;">
+                        <i class="bi bi-person" style="font-size: 80px; color: white;"></i>
+                    </div>
+                {% endif %}
+                <p class="mt-2 mb-0"><strong>{{ user.get_full_name|default:user.username }}</strong></p>
+            </div>
+            <div class="col-md-9">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong><i class="bi bi-person"></i> Username:</strong> {{ user.username }}</p>
+                        <p><strong><i class="bi bi-envelope"></i> Email:</strong> {{ user.email|default:"Not provided" }}</p>
+                        {% if user.first_name or user.last_name %}
+                            <p><strong><i class="bi bi-person-badge"></i> Full Name:</strong> {{ user.get_full_name }}</p>
+                        {% endif %}
+                        <p><strong><i class="bi bi-calendar"></i> Date Joined:</strong> {{ user.date_joined|date:"F d, Y" }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong><i class="bi bi-clock-history"></i> Last Login:</strong> {{ user.last_login|date:"F d, Y H:i"|default:"Never" }}</p>
+                        <p><strong><i class="bi bi-shield-check"></i> Account Status:</strong> 
+                            <span class="badge bg-success">Active</span>
+                        </p>
+                        {% if profile.phone %}
+                            <p><strong><i class="bi bi-telephone"></i> Phone:</strong> {{ profile.phone }}</p>
+                        {% endif %}
+                        {% if profile.location %}
+                            <p><strong><i class="bi bi-geo-alt"></i> Location:</strong> {{ profile.location }}</p>
+                        {% endif %}
+                        {% if profile.website %}
+                            <p><strong><i class="bi bi-globe"></i> Website:</strong> 
+                                <a href="{{ profile.website }}" target="_blank">{{ profile.website }}</a>
+                            </p>
+                        {% endif %}
+                    </div>
+                </div>
+                {% if profile.bio %}
+                    <div class="mt-3">
+                        <strong><i class="bi bi-file-text"></i> Bio:</strong>
+                        <p class="text-muted mt-1">{{ profile.bio }}</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Statistics Overview -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="card text-center border-primary">
+            <div class="card-body">
+                <h2 class="text-primary mb-0">{{ total_tasks }}</h2>
+                <p class="text-muted mb-0">Total Tasks</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card text-center border-success">
+            <div class="card-body">
+                <h2 class="text-success mb-0">{{ completed_tasks }}</h2>
+                <p class="text-muted mb-0">Completed</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card text-center border-warning">
+            <div class="card-body">
+                <h2 class="text-warning mb-0">{{ in_progress_tasks }}</h2>
+                <p class="text-muted mb-0">In Progress</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card text-center border-danger">
+            <div class="card-body">
+                <h2 class="text-danger mb-0">{{ overdue_tasks }}</h2>
+                <p class="text-muted mb-0">Overdue</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Task Status Breakdown -->
+<div class="row mb-4">
+    <div class="col-md-6 mb-3">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-pie-chart"></i> Task Status Distribution</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>Completed</span>
+                        <span><strong>{{ completed_tasks }}</strong></span>
+                    </div>
+                    <div class="progress" style="height: 25px;">
+                        <div class="progress-bar bg-success" role="progressbar" 
+                             style="width: {{ completion_rate }}%">
+                            {{ completion_rate }}%
+                        </div>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>In Progress</span>
+                        <span><strong>{{ in_progress_tasks }}</strong></span>
+                    </div>
+                    <div class="progress" style="height: 25px;">
+                        {% if total_tasks > 0 %}
+                            {% widthratio in_progress_tasks total_tasks 100 as in_progress_percent %}
+                            <div class="progress-bar bg-warning" role="progressbar" 
+                                 style="width: {{ in_progress_percent }}%">
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>To Do</span>
+                        <span><strong>{{ todo_tasks }}</strong></span>
+                    </div>
+                    <div class="progress" style="height: 25px;">
+                        {% if total_tasks > 0 %}
+                            {% widthratio todo_tasks total_tasks 100 as todo_percent %}
+                            <div class="progress-bar bg-info" role="progressbar" 
+                                 style="width: {{ todo_percent }}%">
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>Cancelled</span>
+                        <span><strong>{{ cancelled_tasks }}</strong></span>
+                    </div>
+                    <div class="progress" style="height: 25px;">
+                        {% if total_tasks > 0 %}
+                            {% widthratio cancelled_tasks total_tasks 100 as cancelled_percent %}
+                            <div class="progress-bar bg-secondary" role="progressbar" 
+                                 style="width: {{ cancelled_percent }}%">
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6 mb-3">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-exclamation-triangle"></i> Priority Breakdown</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span><i class="bi bi-circle-fill text-danger"></i> Urgent</span>
+                        <span class="badge bg-danger">{{ urgent_tasks }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span><i class="bi bi-circle-fill text-warning"></i> High</span>
+                        <span class="badge bg-warning text-dark">{{ high_tasks }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span><i class="bi bi-circle-fill text-info"></i> Medium</span>
+                        <span class="badge bg-info">{{ medium_tasks }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-circle-fill text-secondary"></i> Low</span>
+                        <span class="badge bg-secondary">{{ low_tasks }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Due Dates Overview -->
+<div class="row mb-4">
+    <div class="col-md-4 mb-3">
+        <div class="card border-warning">
+            <div class="card-body text-center">
+                <h3 class="text-warning mb-0">{{ due_today }}</h3>
+                <p class="text-muted mb-0">Due Today</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card border-info">
+            <div class="card-body text-center">
+                <h3 class="text-info mb-0">{{ due_this_week }}</h3>
+                <p class="text-muted mb-0">Due This Week</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card border-primary">
+            <div class="card-body text-center">
+                <h3 class="text-primary mb-0">{{ total_categories }}</h3>
+                <p class="text-muted mb-0">Categories</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Additional Statistics -->
+<div class="row mb-4">
+    <div class="col-md-6 mb-3">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-folder"></i> Tasks by Category</h5>
+            </div>
+            <div class="card-body">
+                {% if tasks_by_category %}
+                    {% for item in tasks_by_category %}
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span>
+                                    <span class="badge" style="background-color: {{ item.category.color }}; color: white;">
+                                        {{ item.category.name }}
+                                    </span>
+                                </span>
+                                <span><strong>{{ item.completed }}/{{ item.total }}</strong></span>
+                            </div>
+                            <div class="progress" style="height: 20px;">
+                                <div class="progress-bar" role="progressbar" 
+                                     style="width: {{ item.completion_rate }}%; background-color: {{ item.category.color }};">
+                                    {{ item.completion_rate }}%
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted text-center">No categories yet</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6 mb-3">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-activity"></i> Activity Summary</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <i class="bi bi-chat-dots text-primary"></i> 
+                    <strong>{{ total_comments }}</strong> Comments
+                </div>
+                <div class="mb-2">
+                    <i class="bi bi-bell text-warning"></i> 
+                    <strong>{{ unread_notifications }}</strong> Unread Notifications
+                    <span class="text-muted">({{ total_notifications }} total)</span>
+                </div>
+                <div class="mb-2">
+                    <i class="bi bi-clock-history text-info"></i> 
+                    <strong>{{ total_activities }}</strong> Activity Logs
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Tasks -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="bi bi-clock"></i> Recent Tasks</h5>
+    </div>
+    <div class="card-body">
+        {% if recent_tasks %}
+            <div class="list-group">
+                {% for task in recent_tasks %}
+                    <a href="{% url 'task_detail' task.id %}" class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">{{ task.title }}</h6>
+                            <small>{{ task.created_at|date:"M d, Y" }}</small>
+                        </div>
+                        <div class="d-flex gap-2 mt-2">
+                            <span class="badge 
+                                {% if task.status == 'COMPLETED' %}bg-success
+                                {% elif task.status == 'IN_PROGRESS' %}bg-warning
+                                {% elif task.status == 'CANCELLED' %}bg-secondary
+                                {% else %}bg-info{% endif %}">
+                                {{ task.get_status_display }}
+                            </span>
+                            <span class="badge 
+                                {% if task.priority == 'URGENT' %}bg-danger
+                                {% elif task.priority == 'HIGH' %}bg-warning
+                                {% elif task.priority == 'MEDIUM' %}bg-info
+                                {% else %}bg-secondary{% endif %}">
+                                {{ task.get_priority_display }}
+                            </span>
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="text-muted text-center">No tasks yet</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Recent Activity -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="bi bi-list-ul"></i> Recent Activity</h5>
+    </div>
+    <div class="card-body">
+        {% if recent_activities %}
+            <ul class="list-group list-group-flush">
+                {% for activity in recent_activities %}
+                    <li class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <strong>{{ activity.get_action_type_display }}</strong>
+                                {% if activity.description %}
+                                    <br><small class="text-muted">{{ activity.description }}</small>
+                                {% endif %}
+                                {% if activity.task %}
+                                    <br><small><a href="{% url 'task_detail' activity.task.id %}">{{ activity.task.title }}</a></small>
+                                {% endif %}
+                            </div>
+                            <small class="text-muted">{{ activity.created_at|date:"M d, Y H:i" }}</small>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="text-muted text-center">No activity yet</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+

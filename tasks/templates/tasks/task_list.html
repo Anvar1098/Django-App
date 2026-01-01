@@ -1,42 +1,530 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>ToDo App</title>
-</head>
-<body style="font-family: Arial, sans-serif; background: #f5f6fa; margin: 0; padding: 0;">
+{% extends 'base.html' %}
+{% load task_filters %}
 
-    <div style="max-width: 600px; margin: 40px auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
-        
-        <h1 style="text-align: center; color: #2c3e50;">📝 My Tasks</h1>
+{% block title %}My Tasks - ToDo App{% endblock %}
 
-        <div style="text-align: center; margin-bottom: 20px;">
-            <a href="{% url 'task_create' %}" 
-               style="display: inline-block; background: #3498db; color: white; text-decoration: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; transition: 0.3s;">
-               ➕ Add Task
-            </a>
-        </div>
-
-        <ul style="list-style: none; padding: 0;">
-            {% for task in tasks %}
-                <li style="background: #ecf0f1; margin: 10px 0; padding: 12px 15px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-size: 16px; color: #2c3e50;">{{ task.title }}</span>
-                    <div>
-                        <a href="{% url 'task_update' task.id %}" 
-                           style="background: #f39c12; color: white; padding: 6px 12px; border-radius: 6px; text-decoration: none; font-size: 14px; margin-right: 5px; transition: 0.3s;">
-                           ✏️ Edit
-                        </a>
-                        <a href="{% url 'task_delete' task.id %}" 
-                           style="background: #e74c3c; color: white; padding: 6px 12px; border-radius: 6px; text-decoration: none; font-size: 14px; transition: 0.3s;">
-                           🗑 Delete
-                        </a>
-                    </div>
-                </li>
-            {% empty %}
-                <li style="text-align: center; color: #7f8c8d; padding: 15px;">No tasks yet.</li>
-            {% endfor %}
-        </ul>
-
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="mb-0"><i class="bi bi-list-check"></i> My Tasks</h1>
+    <div class="btn-group" role="group">
+        <a href="{% url 'task_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> Add Task
+        </a>
+        <a href="{% url 'category_list' %}" class="btn btn-secondary">
+            <i class="bi bi-folder"></i> Categories
+        </a>
     </div>
+</div>
 
-</body>
-</html>
+<!-- Search and Filter Panel -->
+<div class="card mb-4">
+    <div class="card-header">
+        <i class="bi bi-funnel"></i> Search & Filters
+    </div>
+    <div class="card-body">
+        <form method="get" id="filterForm">
+            <!-- Search Bar -->
+            <div class="mb-3">
+                <label for="search" class="form-label"><i class="bi bi-search"></i> Search</label>
+                <input type="text" name="search" id="search" value="{{ search_query }}" 
+                       class="form-control" placeholder="Search tasks by title or description...">
+            </div>
+
+            <!-- Filters Row -->
+            <div class="row g-3 mb-3">
+                <div class="col-md-6 col-lg-3">
+                    <label for="category" class="form-label">Category</label>
+                    <select name="category" id="category" class="form-select">
+                        <option value="">All Categories</option>
+                        <option value="none" {% if selected_category == 'none' %}selected{% endif %}>No Category</option>
+                        {% for category in categories %}
+                            <option value="{{ category.id }}" {% if selected_category == category.id|stringformat:"s" %}selected{% endif %}>
+                                {{ category.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-6 col-lg-3">
+                    <label for="status" class="form-label">Status</label>
+                    <select name="status" id="status" class="form-select">
+                        <option value="">All Status</option>
+                        <option value="TODO" {% if selected_status == 'TODO' %}selected{% endif %}>To Do</option>
+                        <option value="IN_PROGRESS" {% if selected_status == 'IN_PROGRESS' %}selected{% endif %}>In Progress</option>
+                        <option value="COMPLETED" {% if selected_status == 'COMPLETED' %}selected{% endif %}>Completed</option>
+                        <option value="CANCELLED" {% if selected_status == 'CANCELLED' %}selected{% endif %}>Cancelled</option>
+                    </select>
+                </div>
+
+                <div class="col-md-6 col-lg-3">
+                    <label for="priority" class="form-label">Priority</label>
+                    <select name="priority" id="priority" class="form-select">
+                        <option value="">All Priorities</option>
+                        <option value="URGENT" {% if selected_priority == 'URGENT' %}selected{% endif %}>Urgent</option>
+                        <option value="HIGH" {% if selected_priority == 'HIGH' %}selected{% endif %}>High</option>
+                        <option value="MEDIUM" {% if selected_priority == 'MEDIUM' %}selected{% endif %}>Medium</option>
+                        <option value="LOW" {% if selected_priority == 'LOW' %}selected{% endif %}>Low</option>
+                    </select>
+                </div>
+
+                <div class="col-md-6 col-lg-3">
+                    <label for="due_date" class="form-label">Due Date</label>
+                    <select name="due_date" id="due_date" class="form-select">
+                        <option value="">All Dates</option>
+                        <option value="overdue" {% if selected_due_date == 'overdue' %}selected{% endif %}>Overdue</option>
+                        <option value="today" {% if selected_due_date == 'today' %}selected{% endif %}>Due Today</option>
+                        <option value="upcoming" {% if selected_due_date == 'upcoming' %}selected{% endif %}>Upcoming</option>
+                        <option value="no_date" {% if selected_due_date == 'no_date' %}selected{% endif %}>No Due Date</option>
+                    </select>
+                </div>
+
+                <div class="col-md-6 col-lg-3">
+                    <label for="completion" class="form-label">Completion</label>
+                    <select name="completion" id="completion" class="form-select">
+                        <option value="">All Tasks</option>
+                        <option value="completed" {% if selected_completion == 'completed' %}selected{% endif %}>Completed</option>
+                        <option value="incomplete" {% if selected_completion == 'incomplete' %}selected{% endif %}>Incomplete</option>
+                    </select>
+                </div>
+
+                <div class="col-md-6 col-lg-3">
+                    <label for="sort" class="form-label">Sort By</label>
+                    <select name="sort" id="sort" class="form-select">
+                        <option value="">Default</option>
+                        <option value="created_at" {% if sort_by == 'created_at' %}selected{% endif %}>Date Created</option>
+                        <option value="due_date" {% if sort_by == 'due_date' %}selected{% endif %}>Due Date</option>
+                        <option value="priority" {% if sort_by == 'priority' %}selected{% endif %}>Priority</option>
+                        <option value="status" {% if sort_by == 'status' %}selected{% endif %}>Status</option>
+                        <option value="title" {% if sort_by == 'title' %}selected{% endif %}>Title</option>
+                    </select>
+                </div>
+
+                <div class="col-md-6 col-lg-3">
+                    <label for="order" class="form-label">Order</label>
+                    <select name="order" id="order" class="form-select">
+                        <option value="desc" {% if sort_order == 'desc' %}selected{% endif %}>Descending</option>
+                        <option value="asc" {% if sort_order == 'asc' %}selected{% endif %}>Ascending</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-funnel-fill"></i> Apply Filters
+                </button>
+                {% if active_filters %}
+                    <a href="{% url 'task_list' %}" class="btn btn-danger">
+                        <i class="bi bi-x-circle"></i> Clear All
+                    </a>
+                {% endif %}
+            </div>
+        </form>
+
+        <!-- Active Filters Display -->
+        {% if active_filters %}
+            <div class="mt-3 p-3 bg-light rounded">
+                <strong class="text-muted">Active Filters:</strong>
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    {% for filter_name, filter_value in active_filters %}
+                        <span class="badge bg-primary">
+                            {% if filter_name == 'search' %}
+                                <i class="bi bi-search"></i> Search: "{{ filter_value }}"
+                            {% elif filter_name == 'category' %}
+                                {% if filter_value == 'none' %}
+                                    <i class="bi bi-folder-x"></i> Category: No Category
+                                {% else %}
+                                    {% for cat in categories %}
+                                        {% if cat.id|stringformat:"s" == filter_value %}
+                                            <i class="bi bi-folder"></i> Category: {{ cat.name }}
+                                        {% endif %}
+                                    {% endfor %}
+                                {% endif %}
+                            {% elif filter_name == 'status' %}
+                                <i class="bi bi-flag"></i> Status: {{ filter_value|title }}
+                            {% elif filter_name == 'priority' %}
+                                <i class="bi bi-exclamation-triangle"></i> Priority: {{ filter_value|title }}
+                            {% elif filter_name == 'due_date' %}
+                                <i class="bi bi-calendar"></i> Due: {{ filter_value|title }}
+                            {% elif filter_name == 'completion' %}
+                                <i class="bi bi-check-circle"></i> {{ filter_value|title }}
+                            {% endif %}
+                        </span>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Bulk Actions Bar -->
+<div id="bulkActionsBar" class="card mb-3" style="display: none;">
+    <div class="card-body">
+        <form method="post" action="{% url 'task_bulk_action' %}" id="bulkActionForm">
+            {% csrf_token %}
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <strong><span id="selectedCount">0</span> task(s) selected</strong>
+                </div>
+                <div class="d-flex gap-2 flex-wrap">
+                    <select name="action" id="bulkActionSelect" class="form-select form-select-sm" style="width: auto;">
+                        <option value="">Choose action...</option>
+                        <option value="complete">Mark as Complete</option>
+                        <option value="incomplete">Mark as Incomplete</option>
+                        <option value="change_status">Change Status</option>
+                        <option value="change_priority">Change Priority</option>
+                        <option value="change_category">Change Category</option>
+                        <option value="delete">Delete</option>
+                    </select>
+                    
+                    <!-- Status dropdown (hidden by default) -->
+                    <select name="status" id="bulkStatusSelect" class="form-select form-select-sm" style="display: none; width: auto;">
+                        <option value="TODO">To Do</option>
+                        <option value="IN_PROGRESS">In Progress</option>
+                        <option value="COMPLETED">Completed</option>
+                        <option value="CANCELLED">Cancelled</option>
+                    </select>
+                    
+                    <!-- Priority dropdown (hidden by default) -->
+                    <select name="priority" id="bulkPrioritySelect" class="form-select form-select-sm" style="display: none; width: auto;">
+                        <option value="LOW">Low</option>
+                        <option value="MEDIUM">Medium</option>
+                        <option value="HIGH">High</option>
+                        <option value="URGENT">Urgent</option>
+                    </select>
+                    
+                    <!-- Category dropdown (hidden by default) -->
+                    <select name="category_id" id="bulkCategorySelect" class="form-select form-select-sm" style="display: none; width: auto;">
+                        <option value="none">No Category</option>
+                        {% for category in categories %}
+                            <option value="{{ category.id }}">{{ category.name }}</option>
+                        {% endfor %}
+                    </select>
+                    
+                    <button type="submit" class="btn btn-primary btn-sm" id="bulkActionBtn" disabled>
+                        <i class="bi bi-check-circle"></i> Apply
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="clearSelection()">
+                        <i class="bi bi-x-circle"></i> Clear
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Tasks List -->
+{% if tasks %}
+    <form id="taskListForm">
+        <div class="mb-3">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="selectAll" onchange="toggleSelectAll(this)">
+                <label class="form-check-label" for="selectAll">
+                    <strong>Select All</strong>
+                </label>
+            </div>
+        </div>
+        <div class="row g-3">
+            {% for task in tasks %}
+                <div class="col-12">
+                    <div class="card task-card" style="border-left: 4px solid {% if task.category %}{{ task.category.color }}{% elif task.priority == 'URGENT' %}#e74c3c{% elif task.priority == 'HIGH' %}#e67e22{% elif task.priority == 'MEDIUM' %}#f39c12{% else %}#95a5a6{% endif %};">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div class="d-flex align-items-start gap-3 flex-grow-1">
+                                    <div class="form-check mt-1">
+                                        <input class="form-check-input task-checkbox" type="checkbox" 
+                                               name="task_ids" value="{{ task.id }}" 
+                                               id="task_{{ task.id }}" 
+                                               onchange="updateBulkActions()">
+                                    </div>
+                                    <div class="flex-grow-1">
+                                        <h5 class="card-title mb-2">
+                                            <a href="{% url 'task_detail' task.id %}" class="text-decoration-none text-dark">
+                                                {{ task.title }}
+                                            </a>
+                                            {% if task.has_subtasks %}
+                                                <span class="badge bg-info ms-2">
+                                                    <i class="bi bi-list-nested"></i> {{ task.get_subtasks|length }} subtask{{ task.get_subtasks|length|pluralize }}
+                                                </span>
+                                            {% endif %}
+                                        </h5>
+                                {% if task.description %}
+                                    <p class="card-text text-muted small mb-3">{{ task.description|truncatewords:25 }}</p>
+                                {% endif %}
+                                <div class="d-flex flex-wrap gap-2 mb-2">
+                                    {% if task.category %}
+                                        <span class="badge" style="background-color: {{ task.category.color }};">
+                                            <i class="bi bi-folder"></i> {{ task.category.name }}
+                                        </span>
+                                    {% endif %}
+                                    <span class="badge 
+                                        {% if task.status == 'COMPLETED' %}bg-success
+                                        {% elif task.status == 'IN_PROGRESS' %}bg-info
+                                        {% elif task.status == 'CANCELLED' %}bg-secondary
+                                        {% else %}bg-warning{% endif %}">
+                                        {{ task.get_status_display }}
+                                    </span>
+                                    <span class="badge 
+                                        {% if task.priority == 'URGENT' %}bg-danger
+                                        {% elif task.priority == 'HIGH' %}bg-warning
+                                        {% elif task.priority == 'MEDIUM' %}bg-info
+                                        {% else %}bg-secondary{% endif %}">
+                                        {{ task.get_priority_display }}
+                                    </span>
+                                    {% if task.due_date and task.status != 'COMPLETED' %}
+                                        {% if task.due_date|is_overdue %}
+                                            <span class="badge bg-danger">
+                                                <i class="bi bi-exclamation-triangle-fill"></i> Overdue: {{ task.due_date|date:"M d, Y H:i" }}
+                                            </span>
+                                        {% elif task.due_date|is_due_today %}
+                                            <span class="badge bg-warning text-dark">
+                                                <i class="bi bi-calendar-check"></i> Due Today: {{ task.due_date|date:"M d, Y H:i" }}
+                                            </span>
+                                        {% elif task.due_date|is_due_soon:3 %}
+                                            <span class="badge bg-info">
+                                                <i class="bi bi-clock"></i> Due Soon: {{ task.due_date|date:"M d, Y H:i" }}
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-light text-dark">
+                                                <i class="bi bi-calendar3"></i> Due: {{ task.due_date|date:"M d, Y H:i" }}
+                                            </span>
+                                        {% endif %}
+                                    {% elif task.due_date %}
+                                        <span class="badge bg-secondary">
+                                            <i class="bi bi-calendar3"></i> Due: {{ task.due_date|date:"M d, Y H:i" }}
+                                        </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="btn-group-vertical btn-group-sm ms-3" role="group">
+                                <a href="{% url 'task_detail' task.id %}" class="btn btn-info">
+                                    <i class="bi bi-eye"></i> View
+                                </a>
+                                <a href="{% url 'task_update' task.id %}" class="btn btn-warning">
+                                    <i class="bi bi-pencil"></i> Edit
+                                </a>
+                                <a href="{% url 'task_create' %}?parent={{ task.id }}" class="btn btn-primary">
+                                    <i class="bi bi-plus"></i> Subtask
+                                </a>
+                                <a href="{% url 'task_delete' task.id %}" class="btn btn-danger">
+                                    <i class="bi bi-trash"></i> Delete
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Show Subtasks -->
+                {% if task.has_subtasks %}
+                    <div class="col-12 ms-4 mt-2">
+                        <div class="border-start border-3 border-info ps-3">
+                            <small class="text-muted d-block mb-2">
+                                <i class="bi bi-arrow-return-right"></i> <strong>Subtasks:</strong>
+                            </small>
+                            {% for subtask in task.get_subtasks %}
+                                <div class="card task-card mb-2" style="border-left: 3px solid #17a2b8;">
+                                    <div class="card-body py-2">
+                                        <div class="d-flex justify-content-between align-items-start">
+                                            <div class="d-flex align-items-start gap-2 flex-grow-1">
+                                                <div class="form-check mt-1">
+                                                    <input class="form-check-input task-checkbox" type="checkbox" 
+                                                           name="task_ids" value="{{ subtask.id }}" 
+                                                           id="task_{{ subtask.id }}" 
+                                                           onchange="updateBulkActions()">
+                                                </div>
+                                                <div class="flex-grow-1">
+                                                    <h6 class="mb-1">
+                                                        <a href="{% url 'task_detail' subtask.id %}" class="text-decoration-none">
+                                                            {{ subtask.title }}
+                                                        </a>
+                                                    </h6>
+                                                    <div class="d-flex gap-2">
+                                                        <span class="badge 
+                                                            {% if subtask.status == 'COMPLETED' %}bg-success
+                                                            {% elif subtask.status == 'IN_PROGRESS' %}bg-info
+                                                            {% elif subtask.status == 'CANCELLED' %}bg-secondary
+                                                            {% else %}bg-warning{% endif %}">
+                                                            {{ subtask.get_status_display }}
+                                                        </span>
+                                                        <span class="badge 
+                                                            {% if subtask.priority == 'URGENT' %}bg-danger
+                                                            {% elif subtask.priority == 'HIGH' %}bg-warning
+                                                            {% elif subtask.priority == 'MEDIUM' %}bg-info
+                                                            {% else %}bg-secondary{% endif %}">
+                                                            {{ subtask.get_priority_display }}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="btn-group btn-group-sm" role="group">
+                                                <a href="{% url 'task_update' subtask.id %}" class="btn btn-warning btn-sm">
+                                                    <i class="bi bi-pencil"></i>
+                                                </a>
+                                                <a href="{% url 'task_delete' subtask.id %}" class="btn btn-danger btn-sm">
+                                                    <i class="bi bi-trash"></i>
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
+            <p class="text-muted mt-3">
+                {% if active_filters %}
+                    No tasks found matching your filters. 
+                    <a href="{% url 'task_list' %}" class="text-decoration-none">Clear filters</a> to see all tasks.
+                {% else %}
+                    No tasks yet. 
+                    <a href="{% url 'task_create' %}" class="text-decoration-none">Create your first task</a>!
+                {% endif %}
+            </p>
+        </div>
+    </div>
+    </form>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function updateBulkActions() {
+        const checkboxes = document.querySelectorAll('.task-checkbox:checked');
+        const count = checkboxes.length;
+        const bulkBar = document.getElementById('bulkActionsBar');
+        const selectedCount = document.getElementById('selectedCount');
+        const bulkActionBtn = document.getElementById('bulkActionBtn');
+        const bulkActionSelect = document.getElementById('bulkActionSelect');
+        
+        selectedCount.textContent = count;
+        
+        if (count > 0) {
+            bulkBar.style.display = 'block';
+            bulkActionBtn.disabled = !bulkActionSelect.value;
+        } else {
+            bulkBar.style.display = 'none';
+        }
+        
+        // Update select all checkbox
+        const allCheckboxes = document.querySelectorAll('.task-checkbox');
+        const selectAll = document.getElementById('selectAll');
+        if (allCheckboxes.length > 0) {
+            selectAll.checked = checkboxes.length === allCheckboxes.length;
+            selectAll.indeterminate = checkboxes.length > 0 && checkboxes.length < allCheckboxes.length;
+        }
+    }
+    
+    function toggleSelectAll(checkbox) {
+        const taskCheckboxes = document.querySelectorAll('.task-checkbox');
+        taskCheckboxes.forEach(cb => {
+            cb.checked = checkbox.checked;
+        });
+        updateBulkActions();
+    }
+    
+    function clearSelection() {
+        const checkboxes = document.querySelectorAll('.task-checkbox');
+        checkboxes.forEach(cb => cb.checked = false);
+        document.getElementById('selectAll').checked = false;
+        updateBulkActions();
+    }
+    
+    // Handle bulk action form
+    document.getElementById('bulkActionForm').addEventListener('submit', function(e) {
+        const action = document.getElementById('bulkActionSelect').value;
+        const checkboxes = document.querySelectorAll('.task-checkbox:checked');
+        
+        if (checkboxes.length === 0) {
+            e.preventDefault();
+            alert('Please select at least one task.');
+            return false;
+        }
+        
+        if (!action) {
+            e.preventDefault();
+            alert('Please select an action.');
+            return false;
+        }
+        
+        // Add selected task IDs to form
+        checkboxes.forEach(checkbox => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'task_ids';
+            input.value = checkbox.value;
+            this.appendChild(input);
+        });
+        
+        // Handle special actions that need additional input
+        if (action === 'change_status') {
+            const status = document.getElementById('bulkStatusSelect').value;
+            if (!status) {
+                e.preventDefault();
+                alert('Please select a status.');
+                return false;
+            }
+            const statusInput = document.createElement('input');
+            statusInput.type = 'hidden';
+            statusInput.name = 'status';
+            statusInput.value = status;
+            this.appendChild(statusInput);
+        } else if (action === 'change_priority') {
+            const priority = document.getElementById('bulkPrioritySelect').value;
+            if (!priority) {
+                e.preventDefault();
+                alert('Please select a priority.');
+                return false;
+            }
+        } else if (action === 'change_category') {
+            const categoryId = document.getElementById('bulkCategorySelect').value;
+            if (!categoryId) {
+                e.preventDefault();
+                alert('Please select a category.');
+                return false;
+            }
+        } else if (action === 'delete') {
+            if (!confirm(`Are you sure you want to delete ${checkboxes.length} task(s)? This action cannot be undone.`)) {
+                e.preventDefault();
+                return false;
+            }
+        }
+    });
+    
+    // Show/hide additional dropdowns based on action
+    document.getElementById('bulkActionSelect').addEventListener('change', function() {
+        const action = this.value;
+        const statusSelect = document.getElementById('bulkStatusSelect');
+        const prioritySelect = document.getElementById('bulkPrioritySelect');
+        const categorySelect = document.getElementById('bulkCategorySelect');
+        const bulkActionBtn = document.getElementById('bulkActionBtn');
+        
+        // Hide all
+        statusSelect.style.display = 'none';
+        prioritySelect.style.display = 'none';
+        categorySelect.style.display = 'none';
+        
+        // Show relevant one
+        if (action === 'change_status') {
+            statusSelect.style.display = 'inline-block';
+            bulkActionBtn.disabled = false;
+        } else if (action === 'change_priority') {
+            prioritySelect.style.display = 'inline-block';
+            bulkActionBtn.disabled = false;
+        } else if (action === 'change_category') {
+            categorySelect.style.display = 'inline-block';
+            bulkActionBtn.disabled = false;
+        } else if (action) {
+            bulkActionBtn.disabled = false;
+        } else {
+            bulkActionBtn.disabled = true;
+        }
+    });
+</script>
+{% endblock %}

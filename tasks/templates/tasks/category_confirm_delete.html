@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Category - ToDo App{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-body text-center py-5">
+        <i class="bi bi-exclamation-triangle-fill text-danger" style="font-size: 4rem;"></i>
+        <h2 class="text-danger mt-3">Delete Category</h2>
+        <p class="lead mt-3">
+            Are you sure you want to delete <strong>"{{ category.name }}"</strong>?
+        </p>
+        <p class="text-warning">
+            <i class="bi bi-info-circle"></i> Tasks in this category will become uncategorized (no category).
+        </p>
+
+        <form method="post" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger btn-lg me-2">
+                <i class="bi bi-trash"></i> Yes, Delete
+            </button>
+        </form>
+        <a href="{% url 'category_list' %}" class="btn btn-secondary btn-lg">
+            <i class="bi bi-x-circle"></i> Cancel
+        </a>
+    </div>
+</div>
+{% endblock %}
