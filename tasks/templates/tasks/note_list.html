@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+{% load task_filters %}
+
+{% block title %}My Notes - ToDo App{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="mb-0"><i class="bi bi-journal-text"></i> My Notes</h1>
+    <div class="btn-group" role="group">
+        <a href="{% url 'note_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> New Note
+        </a>
+        <a href="{% url 'notebook_list' %}" class="btn btn-info">
+            <i class="bi bi-folder"></i> Notebooks
+        </a>
+        <a href="{% url 'tag_list' %}" class="btn btn-secondary">
+            <i class="bi bi-tags"></i> Tags
+        </a>
+    </div>
+</div>
+
+<!-- Search and Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-4">
+                <input type="text" name="search" class="form-control" 
+                       placeholder="Search notes..." value="{{ search_query }}">
+            </div>
+            <div class="col-md-2">
+                <select name="notebook" class="form-select">
+                    <option value="">All Notebooks</option>
+                    {% for notebook in notebooks %}
+                        <option value="{{ notebook.id }}" {% if selected_notebook == notebook.id|stringformat:"s" %}selected{% endif %}>
+                            {{ notebook.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="tag" class="form-select">
+                    <option value="">All Tags</option>
+                    {% for tag in tags %}
+                        <option value="{{ tag.id }}" {% if selected_tag == tag.id|stringformat:"s" %}selected{% endif %}>
+                            {{ tag.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="pinned" value="true" 
+                           id="pinnedFilter" {% if show_pinned %}checked{% endif %}>
+                    <label class="form-check-label" for="pinnedFilter">
+                        Pinned Only
+                    </label>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="btn-group w-100">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-search"></i> Filter
+                    </button>
+                    <a href="{% url 'note_list' %}" class="btn btn-secondary">
+                        <i class="bi bi-x-circle"></i> Clear
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Notes List -->
+{% if notes %}
+    <div class="row">
+        {% for note in notes %}
+            <div class="col-md-6 col-lg-4 mb-3">
+                <div class="card h-100 {% if note.is_pinned %}border-warning{% endif %}" 
+                     style="{% if note.notebook %}border-left: 4px solid {{ note.notebook.color }};{% endif %}">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h5 class="card-title mb-0">
+                                {% if note.is_pinned %}
+                                    <i class="bi bi-pin-angle-fill text-warning"></i>
+                                {% endif %}
+                                <a href="{% url 'note_detail' note.id %}" class="text-decoration-none">
+                                    {{ note.title }}
+                                </a>
+                            </h5>
+                            <div class="btn-group btn-group-sm">
+                                <a href="{% url 'note_update' note.id %}" class="btn btn-warning btn-sm">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="{% url 'note_delete' note.id %}" class="btn btn-danger btn-sm">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </div>
+                        </div>
+                        
+                        {% if note.content %}
+                            <p class="card-text text-muted small">
+                                {{ note.content|striptags|truncatewords:30 }}
+                            </p>
+                        {% endif %}
+                        
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            {% if note.notebook %}
+                                <span class="badge" style="background-color: {{ note.notebook.color }}; color: white;">
+                                    <i class="bi bi-folder"></i> {{ note.notebook.name }}
+                                </span>
+                            {% endif %}
+                            {% for tag in note.tags.all %}
+                                <span class="badge" style="background-color: {{ tag.color }}; color: white;">
+                                    <i class="bi bi-tag"></i> {{ tag.name }}
+                                </span>
+                            {% endfor %}
+                            {% if note.linked_task %}
+                                <span class="badge bg-info">
+                                    <i class="bi bi-link-45deg"></i> Linked to Task
+                                </span>
+                            {% endif %}
+                            {% if note.is_archived %}
+                                <span class="badge bg-secondary">Archived</span>
+                            {% endif %}
+                        </div>
+                        
+                        <small class="text-muted d-block mt-2">
+                            <i class="bi bi-clock"></i> Updated: {{ note.updated_at|date:"M d, Y H:i" }}
+                        </small>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-journal-x" style="font-size: 3rem; color: #ccc;"></i>
+            <p class="text-muted mt-3">No notes found.</p>
+            <a href="{% url 'note_create' %}" class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i> Create Your First Note
+            </a>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
+
+

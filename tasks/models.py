@@ -69,6 +69,7 @@ class Task(models.Model):
     ]
     
     user = models.ForeignKey(User, on_delete=models.CASCADE)
+    project = models.ForeignKey('Project', on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True)
     parent_task = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='subtasks')
     title = models.CharField(max_length=200)
@@ -193,4 +194,179 @@ class Notification(models.Model):
     def mark_as_read(self):
         self.is_read = True
         self.save()
+
+
+def attachment_upload_path(instance, filename):
+    """Generate path for attachment files"""
+    return f'attachments/{instance.user.id}/{instance.created_at.strftime("%Y/%m/%d")}/{filename}'
+
+
+class Attachment(models.Model):
+    """File attachments for tasks, notes, and projects"""
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, null=True, blank=True, related_name='attachments')
+    note = models.ForeignKey('Note', on_delete=models.CASCADE, null=True, blank=True, related_name='attachments')
+    project = models.ForeignKey('Project', on_delete=models.CASCADE, null=True, blank=True, related_name='attachments')
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    file = models.FileField(upload_to=attachment_upload_path)
+    file_name = models.CharField(max_length=255)
+    file_size = models.IntegerField(help_text="File size in bytes")
+    file_type = models.CharField(max_length=50, help_text="MIME type or file extension")
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        ordering = ['-uploaded_at']
+        verbose_name_plural = 'Attachments'
+    
+    def __str__(self):
+        return f"{self.file_name} - {self.user.username}"
+    
+    def get_file_size_display(self):
+        """Return human-readable file size"""
+        size = self.file_size
+        for unit in ['B', 'KB', 'MB', 'GB']:
+            if size < 1024.0:
+                return f"{size:.1f} {unit}"
+            size /= 1024.0
+        return f"{size:.1f} TB"
+    
+    def is_image(self):
+        """Check if file is an image"""
+        image_types = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/jpg']
+        return self.file_type.lower() in image_types or any(self.file_name.lower().endswith(ext) for ext in ['.jpg', '.jpeg', '.png', '.gif', '.webp'])
+    
+    def is_pdf(self):
+        """Check if file is a PDF"""
+        return self.file_type == 'application/pdf' or self.file_name.lower().endswith('.pdf')
+
+
+class Notebook(models.Model):
+    """Notebooks for organizing notes"""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notebooks')
+    name = models.CharField(max_length=100)
+    color = models.CharField(max_length=7, default='#3498db')
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        ordering = ['name']
+        unique_together = ['user', 'name']
+    
+    def __str__(self):
+        return self.name
+
+
+class Tag(models.Model):
+    """Tags for categorizing notes"""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='tags')
+    name = models.CharField(max_length=50)
+    color = models.CharField(max_length=7, default='#95a5a6')
+    
+    class Meta:
+        unique_together = ['user', 'name']
+        ordering = ['name']
+    
+    def __str__(self):
+        return self.name
+
+
+class Note(models.Model):
+    """Standalone notes independent of tasks"""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notes')
+    title = models.CharField(max_length=200)
+    content = models.TextField(blank=True, help_text="Rich text content")
+    notebook = models.ForeignKey(Notebook, on_delete=models.SET_NULL, null=True, blank=True, related_name='notes')
+    tags = models.ManyToManyField(Tag, blank=True, related_name='notes')
+    linked_task = models.ForeignKey(Task, on_delete=models.SET_NULL, null=True, blank=True, related_name='linked_notes')
+    linked_project = models.ForeignKey('Project', on_delete=models.SET_NULL, null=True, blank=True, related_name='linked_notes')
+    is_pinned = models.BooleanField(default=False)
+    is_archived = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        ordering = ['-is_pinned', '-updated_at']
+    
+    def __str__(self):
+        return self.title
+    
+    def get_tags_display(self):
+        """Get comma-separated tag names"""
+        return ', '.join([tag.name for tag in self.tags.all()])
+    
+    diagram_code = models.TextField(blank=True, help_text="Mermaid diagram code")
+    diagram_type = models.CharField(max_length=50, blank=True, help_text="Type of diagram: flowchart, mindmap, etc.")
+
+
+class Project(models.Model):
+    """Projects for organizing tasks, notes, and files"""
+    STATUS_CHOICES = [
+        ('PLANNING', 'Planning'),
+        ('ACTIVE', 'Active'),
+        ('ON_HOLD', 'On Hold'),
+        ('COMPLETED', 'Completed'),
+        ('CANCELLED', 'Cancelled'),
+    ]
+    
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='projects')
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True, help_text="Rich text project description")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PLANNING')
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    color = models.CharField(max_length=7, default='#3498db')
+    is_template = models.BooleanField(default=False, help_text="Save as template for reuse")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        ordering = ['-updated_at']
+    
+    def __str__(self):
+        return self.name
+    
+    def get_tasks(self):
+        """Get all tasks in this project"""
+        return self.tasks.all()
+    
+    def get_completed_tasks_count(self):
+        """Get count of completed tasks"""
+        return self.tasks.filter(status='COMPLETED').count()
+    
+    def get_total_tasks_count(self):
+        """Get total count of tasks"""
+        return self.tasks.count()
+    
+    def get_progress_percentage(self):
+        """Calculate project progress percentage"""
+        total = self.get_total_tasks_count()
+        if total == 0:
+            return 0
+        completed = self.get_completed_tasks_count()
+        return int((completed / total) * 100)
+    
+    def get_linked_notes(self):
+        """Get notes linked to this project"""
+        return Note.objects.filter(linked_project=self)
+
+
+def drawing_upload_path(instance, filename):
+    """Generate path for drawing images"""
+    return f'drawings/{instance.user.id}/{instance.created_at.strftime("%Y/%m/%d")}/{filename}'
+
+
+class Drawing(models.Model):
+    """Drawings and sketches created by users"""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='drawings')
+    name = models.CharField(max_length=200)
+    image = models.ImageField(upload_to=drawing_upload_path)
+    task = models.ForeignKey(Task, on_delete=models.SET_NULL, null=True, blank=True, related_name='drawings')
+    note = models.ForeignKey(Note, on_delete=models.SET_NULL, null=True, blank=True, related_name='drawings')
+    project = models.ForeignKey(Project, on_delete=models.SET_NULL, null=True, blank=True, related_name='drawings')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        ordering = ['-updated_at']
+    
+    def __str__(self):
+        return self.name
 

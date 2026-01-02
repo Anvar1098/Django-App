@@ -1,0 +1,230 @@
+{% extends 'base.html' %}
+
+{% block title %}Search Results - ToDo App{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-header">
+        <h3 class="mb-0">
+            <i class="bi bi-search"></i> Search Results
+        </h3>
+    </div>
+    <div class="card-body">
+        <!-- Search Form -->
+        <form method="get" action="{% url 'search' %}" class="mb-4">
+            <div class="row g-3">
+                <div class="col-md-8">
+                    <input type="text" name="q" class="form-control form-control-lg" 
+                           placeholder="Search tasks, notes, and projects..." 
+                           value="{{ query }}" required>
+                </div>
+                <div class="col-md-3">
+                    <select name="type" class="form-select form-select-lg">
+                        <option value="">All Types</option>
+                        <option value="task" {% if content_type == 'task' %}selected{% endif %}>Tasks Only</option>
+                        <option value="note" {% if content_type == 'note' %}selected{% endif %}>Notes Only</option>
+                        <option value="project" {% if content_type == 'project' %}selected{% endif %}>Projects Only</option>
+                    </select>
+                </div>
+                <div class="col-md-1">
+                    <button type="submit" class="btn btn-primary btn-lg w-100">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </div>
+            </div>
+        </form>
+        
+        {% if query %}
+            <div class="alert alert-info">
+                <i class="bi bi-info-circle"></i> 
+                Found <strong>{{ total_count }}</strong> result{{ total_count|pluralize }} 
+                {% if content_type %}
+                    in {{ content_type|title }}s
+                {% else %}
+                    across all types
+                {% endif %}
+                {% if total_count > 0 %}
+                    ({{ task_count }} task{{ task_count|pluralize }}, 
+                     {{ note_count }} note{{ note_count|pluralize }}, 
+                     {{ project_count }} project{{ project_count|pluralize }})
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if query %}
+    {% if total_count > 0 %}
+        <!-- Tasks Results -->
+        {% if results.tasks %}
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="bi bi-list-task"></i> Tasks ({{ task_count }})
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="list-group">
+                        {% for task in results.tasks %}
+                            <a href="{% url 'task_detail' task.id %}" class="list-group-item list-group-item-action">
+                                <div class="d-flex w-100 justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-1">
+                                            {% if task.is_completed %}
+                                                <s>{{ task.title }}</s>
+                                            {% else %}
+                                                {{ task.title }}
+                                            {% endif %}
+                                        </h6>
+                                        {% if task.description %}
+                                            <p class="mb-1 small text-muted">{{ task.description|striptags|truncatewords:20 }}</p>
+                                        {% endif %}
+                                        <div class="d-flex gap-2 mt-2">
+                                            <span class="badge bg-{% if task.priority == 'URGENT' %}danger{% elif task.priority == 'HIGH' %}warning{% elif task.priority == 'MEDIUM' %}info{% else %}secondary{% endif %}">
+                                                {{ task.get_priority_display }}
+                                            </span>
+                                            <span class="badge bg-{% if task.status == 'COMPLETED' %}success{% elif task.status == 'IN_PROGRESS' %}info{% elif task.status == 'CANCELLED' %}secondary{% else %}warning{% endif %}">
+                                                {{ task.get_status_display }}
+                                            </span>
+                                            {% if task.project %}
+                                                <span class="badge bg-primary">{{ task.project.name }}</span>
+                                            {% endif %}
+                                            {% if task.category %}
+                                                <span class="badge" style="background-color: {{ task.category.color }};">{{ task.category.name }}</span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    {% if task.due_date %}
+                                        <small class="text-muted">{{ task.due_date|date:"M d, Y" }}</small>
+                                    {% endif %}
+                                </div>
+                            </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+        
+        <!-- Notes Results -->
+        {% if results.notes %}
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="bi bi-journal-text"></i> Notes ({{ note_count }})
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="list-group">
+                        {% for note in results.notes %}
+                            <a href="{% url 'note_detail' note.id %}" class="list-group-item list-group-item-action">
+                                <div class="d-flex w-100 justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="mb-1">
+                                            {% if note.is_pinned %}
+                                                <i class="bi bi-pin-angle-fill text-warning"></i>
+                                            {% endif %}
+                                            {{ note.title }}
+                                        </h6>
+                                        {% if note.content %}
+                                            <p class="mb-1 small text-muted">{{ note.content|striptags|truncatewords:20 }}</p>
+                                        {% endif %}
+                                        <div class="d-flex gap-2 mt-2">
+                                            {% if note.notebook %}
+                                                <span class="badge" style="background-color: {{ note.notebook.color }};">
+                                                    <i class="bi bi-folder"></i> {{ note.notebook.name }}
+                                                </span>
+                                            {% endif %}
+                                            {% for tag in note.tags.all|slice:":3" %}
+                                                <span class="badge" style="background-color: {{ tag.color }};">
+                                                    <i class="bi bi-tag"></i> {{ tag.name }}
+                                                </span>
+                                            {% endfor %}
+                                            {% if note.linked_task %}
+                                                <span class="badge bg-info">
+                                                    <i class="bi bi-link-45deg"></i> Task: {{ note.linked_task.title|truncatewords:3 }}
+                                                </span>
+                                            {% endif %}
+                                            {% if note.linked_project %}
+                                                <span class="badge bg-primary">
+                                                    <i class="bi bi-folder2-open"></i> {{ note.linked_project.name }}
+                                                </span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <small class="text-muted">{{ note.updated_at|date:"M d, Y" }}</small>
+                                </div>
+                            </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+        
+        <!-- Projects Results -->
+        {% if results.projects %}
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="bi bi-folder2-open"></i> Projects ({{ project_count }})
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        {% for project in results.projects %}
+                            <div class="col-md-6">
+                                <div class="card task-card" style="border-left: 4px solid {{ project.color }};">
+                                    <div class="card-body">
+                                        <div class="d-flex justify-content-between align-items-start mb-2">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <div style="width: 30px; height: 30px; background: {{ project.color }}; border-radius: 6px;"></div>
+                                                <h6 class="mb-0">
+                                                    <a href="{% url 'project_detail' project.id %}" class="text-decoration-none">
+                                                        {{ project.name }}
+                                                    </a>
+                                                    {% if project.is_template %}
+                                                        <span class="badge bg-info"><i class="bi bi-file-earmark-text"></i> Template</span>
+                                                    {% endif %}
+                                                </h6>
+                                            </div>
+                                        </div>
+                                        <div class="mb-2">
+                                            <span class="badge bg-{% if project.status == 'ACTIVE' %}success{% elif project.status == 'COMPLETED' %}primary{% elif project.status == 'ON_HOLD' %}warning{% elif project.status == 'CANCELLED' %}danger{% else %}secondary{% endif %}">
+                                                {{ project.get_status_display }}
+                                            </span>
+                                        </div>
+                                        {% if project.description %}
+                                            <p class="text-muted small mb-2">{{ project.description|striptags|truncatewords:15 }}</p>
+                                        {% endif %}
+                                        <div class="d-flex gap-2">
+                                            <a href="{% url 'project_detail' project.id %}" class="btn btn-sm btn-primary">
+                                                <i class="bi bi-eye"></i> View
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    {% else %}
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-search" style="font-size: 3rem; color: #ccc;"></i>
+                <p class="text-muted mt-3">No results found for "<strong>{{ query }}</strong>"</p>
+                <p class="text-muted">Try different keywords or search across all types.</p>
+            </div>
+        </div>
+    {% endif %}
+{% else %}
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-search" style="font-size: 3rem; color: #ccc;"></i>
+            <p class="text-muted mt-3">Enter a search query to find tasks, notes, and projects</p>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
+
+

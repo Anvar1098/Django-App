@@ -46,6 +46,19 @@
                 </div>
 
                 <div class="col-md-6 col-lg-3">
+                    <label for="project" class="form-label">Project</label>
+                    <select name="project" id="project" class="form-select">
+                        <option value="">All Projects</option>
+                        <option value="none" {% if selected_project == 'none' %}selected{% endif %}>No Project</option>
+                        {% for project in projects %}
+                            <option value="{{ project.id }}" {% if selected_project == project.id|stringformat:"s" %}selected{% endif %}>
+                                {{ project.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-6 col-lg-3">
                     <label for="status" class="form-label">Status</label>
                     <select name="status" id="status" class="form-select">
                         <option value="">All Status</option>
@@ -249,7 +262,7 @@
                                             {% endif %}
                                         </h5>
                                 {% if task.description %}
-                                    <p class="card-text text-muted small mb-3">{{ task.description|truncatewords:25 }}</p>
+                                    <div class="card-text text-muted small mb-3">{{ task.description|striptags|truncatewords:25 }}</div>
                                 {% endif %}
                                 <div class="d-flex flex-wrap gap-2 mb-2">
                                     {% if task.category %}

@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Notebook - ToDo App{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header bg-danger text-white">
+        <h3 class="mb-0"><i class="bi bi-exclamation-triangle"></i> Delete Notebook</h3>
+    </div>
+    <div class="card-body">
+        <p>Are you sure you want to delete the notebook <strong>"{{ notebook.name }}"</strong>?</p>
+        {% if notebook.notes.count > 0 %}
+            <div class="alert alert-warning">
+                <i class="bi bi-exclamation-triangle"></i> This notebook contains {{ notebook.notes.count }} note{{ notebook.notes.count|pluralize }}. 
+                The notes will not be deleted, but they will no longer be associated with this notebook.
+            </div>
+        {% endif %}
+        <p class="text-muted">This action cannot be undone.</p>
+        
+        <form method="post">
+            {% csrf_token %}
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-danger">
+                    <i class="bi bi-trash"></i> Yes, Delete
+                </button>
+                <a href="{% url 'notebook_list' %}" class="btn btn-secondary">
+                    <i class="bi bi-x-circle"></i> Cancel
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+

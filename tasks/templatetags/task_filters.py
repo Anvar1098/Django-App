@@ -27,3 +27,4 @@ def is_due_soon(due_date, days=3):
     due = due_date.date()
     return today < due <= (today + timedelta(days=days))
 
+

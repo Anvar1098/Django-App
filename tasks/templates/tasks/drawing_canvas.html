@@ -1,0 +1,256 @@
+{% extends 'base.html' %}
+
+{% block title %}Drawing Canvas - {{ drawing.name }} - ToDo App{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="mb-0">
+            <i class="bi bi-pencil-square"></i> Drawing Canvas: {{ drawing.name }}
+        </h3>
+        <div class="btn-group" role="group">
+            <button type="button" id="saveBtn" class="btn btn-success btn-sm">
+                <i class="bi bi-save"></i> Save Drawing
+            </button>
+            <a href="{% url 'drawing_detail' drawing.id %}" class="btn btn-secondary btn-sm">
+                <i class="bi bi-arrow-left"></i> Back
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <!-- Toolbar -->
+        <div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
+            <div class="btn-group" role="group">
+                <button type="button" class="btn btn-outline-primary active" id="selectTool" title="Select">
+                    <i class="bi bi-cursor"></i>
+                </button>
+                <button type="button" class="btn btn-outline-primary" id="penTool" title="Pen">
+                    <i class="bi bi-pencil"></i>
+                </button>
+                <button type="button" class="btn btn-outline-primary" id="rectTool" title="Rectangle">
+                    <i class="bi bi-square"></i>
+                </button>
+                <button type="button" class="btn btn-outline-primary" id="circleTool" title="Circle">
+                    <i class="bi bi-circle"></i>
+                </button>
+                <button type="button" class="btn btn-outline-primary" id="lineTool" title="Line">
+                    <i class="bi bi-dash-lg"></i>
+                </button>
+                <button type="button" class="btn btn-outline-primary" id="textTool" title="Text">
+                    <i class="bi bi-type"></i>
+                </button>
+            </div>
+            
+            <input type="color" id="colorPicker" value="#000000" class="form-control form-control-color" style="width: 50px; height: 38px;" title="Color">
+            
+            <input type="number" id="strokeWidth" value="2" min="1" max="20" class="form-control" style="width: 80px;" placeholder="Width" title="Stroke Width">
+            
+            <button type="button" class="btn btn-outline-danger" id="clearBtn" title="Clear Canvas">
+                <i class="bi bi-trash"></i> Clear
+            </button>
+        </div>
+        
+        <!-- Canvas Container -->
+        <div class="border rounded p-2" style="background: #f8f9fa;">
+            <canvas id="drawingCanvas" width="800" height="600" style="border: 1px solid #ddd; cursor: crosshair; max-width: 100%; height: auto;"></canvas>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js"></script>
+<script>
+    let canvas = new fabric.Canvas('drawingCanvas', {
+        backgroundColor: 'white'
+    });
+    
+    let currentTool = 'select';
+    let isDrawing = false;
+    
+    // Tool selection
+    document.getElementById('selectTool').addEventListener('click', () => {
+        currentTool = 'select';
+        canvas.isDrawingMode = false;
+        canvas.selection = true;
+        updateToolButtons();
+    });
+    
+    document.getElementById('penTool').addEventListener('click', () => {
+        currentTool = 'pen';
+        canvas.isDrawingMode = true;
+        canvas.freeDrawingBrush.width = parseInt(document.getElementById('strokeWidth').value);
+        canvas.freeDrawingBrush.color = document.getElementById('colorPicker').value;
+        canvas.selection = false;
+        updateToolButtons();
+    });
+    
+    document.getElementById('rectTool').addEventListener('click', () => {
+        currentTool = 'rect';
+        canvas.isDrawingMode = false;
+        canvas.selection = false;
+        updateToolButtons();
+    });
+    
+    document.getElementById('circleTool').addEventListener('click', () => {
+        currentTool = 'circle';
+        canvas.isDrawingMode = false;
+        canvas.selection = false;
+        updateToolButtons();
+    });
+    
+    document.getElementById('lineTool').addEventListener('click', () => {
+        currentTool = 'line';
+        canvas.isDrawingMode = false;
+        canvas.selection = false;
+        updateToolButtons();
+    });
+    
+    document.getElementById('textTool').addEventListener('click', () => {
+        currentTool = 'text';
+        canvas.isDrawingMode = false;
+        canvas.selection = false;
+        updateToolButtons();
+    });
+    
+    function updateToolButtons() {
+        document.querySelectorAll('.btn-group button').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(currentTool + 'Tool').classList.add('active');
+    }
+    
+    // Shape drawing
+    canvas.on('mouse:down', (options) => {
+        if (currentTool === 'rect' || currentTool === 'circle' || currentTool === 'line') {
+            isDrawing = true;
+            const pointer = canvas.getPointer(options.e);
+            const color = document.getElementById('colorPicker').value;
+            const strokeWidth = parseInt(document.getElementById('strokeWidth').value);
+            
+            let shape;
+            if (currentTool === 'rect') {
+                shape = new fabric.Rect({
+                    left: pointer.x,
+                    top: pointer.y,
+                    width: 0,
+                    height: 0,
+                    fill: '',
+                    stroke: color,
+                    strokeWidth: strokeWidth
+                });
+            } else if (currentTool === 'circle') {
+                shape = new fabric.Circle({
+                    left: pointer.x,
+                    top: pointer.y,
+                    radius: 0,
+                    fill: '',
+                    stroke: color,
+                    strokeWidth: strokeWidth
+                });
+            } else if (currentTool === 'line') {
+                shape = new fabric.Line([pointer.x, pointer.y, pointer.x, pointer.y], {
+                    stroke: color,
+                    strokeWidth: strokeWidth
+                });
+            }
+            
+            canvas.add(shape);
+            canvas.setActiveObject(shape);
+        } else if (currentTool === 'text') {
+            const text = prompt('Enter text:');
+            if (text) {
+                const pointer = canvas.getPointer(options.e);
+                const textObj = new fabric.Text(text, {
+                    left: pointer.x,
+                    top: pointer.y,
+                    fill: document.getElementById('colorPicker').value,
+                    fontSize: 20
+                });
+                canvas.add(textObj);
+            }
+        }
+    });
+    
+    canvas.on('mouse:move', (options) => {
+        if (isDrawing && (currentTool === 'rect' || currentTool === 'circle' || currentTool === 'line')) {
+            const pointer = canvas.getPointer(options.e);
+            const activeObject = canvas.getActiveObject();
+            
+            if (currentTool === 'rect') {
+                activeObject.set({ width: Math.abs(pointer.x - activeObject.left), height: Math.abs(pointer.y - activeObject.top) });
+            } else if (currentTool === 'circle') {
+                const radius = Math.sqrt(Math.pow(pointer.x - activeObject.left, 2) + Math.pow(pointer.y - activeObject.top, 2));
+                activeObject.set({ radius: radius });
+            } else if (currentTool === 'line') {
+                activeObject.set({ x2: pointer.x, y2: pointer.y });
+            }
+            
+            canvas.renderAll();
+        }
+    });
+    
+    canvas.on('mouse:up', () => {
+        isDrawing = false;
+    });
+    
+    // Color and width changes
+    document.getElementById('colorPicker').addEventListener('change', (e) => {
+        if (canvas.isDrawingMode) {
+            canvas.freeDrawingBrush.color = e.target.value;
+        }
+    });
+    
+    document.getElementById('strokeWidth').addEventListener('change', (e) => {
+        if (canvas.isDrawingMode) {
+            canvas.freeDrawingBrush.width = parseInt(e.target.value);
+        }
+    });
+    
+    // Clear canvas
+    document.getElementById('clearBtn').addEventListener('click', () => {
+        if (confirm('Are you sure you want to clear the canvas?')) {
+            canvas.clear();
+            canvas.backgroundColor = 'white';
+            canvas.renderAll();
+        }
+    });
+    
+    // Save drawing
+    document.getElementById('saveBtn').addEventListener('click', () => {
+        const dataURL = canvas.toDataURL('image/png');
+        
+        fetch('{% url "drawing_save" drawing.id %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: 'image_data=' + encodeURIComponent(dataURL)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('Drawing saved successfully!');
+                window.location.href = '{% url "drawing_detail" drawing.id %}';
+            } else {
+                alert('Error saving drawing: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error saving drawing');
+        });
+    });
+    
+    // Load existing image if available
+    {% if drawing.image %}
+    fabric.Image.fromURL('{{ drawing.image.url }}', (img) => {
+        canvas.setBackgroundImage(img, canvas.renderAll.bind(canvas), {
+            scaleX: canvas.width / img.width,
+            scaleY: canvas.height / img.height
+        });
+    });
+    {% endif %}
+</script>
+{% endblock %}
+
+

@@ -26,5 +26,40 @@ urlpatterns = [
     path('categories/add/', views.category_create, name='category_create'),
     path('categories/edit/<int:pk>/', views.category_update, name='category_update'),
     path('categories/delete/<int:pk>/', views.category_delete, name='category_delete'),
+    # Attachment URLs
+    path('task/<int:task_id>/attachment/upload/', views.attachment_upload, name='attachment_upload'),
+    path('attachment/<int:attachment_id>/delete/', views.attachment_delete, name='attachment_delete'),
+    # Note URLs
+    path('notes/', views.note_list, name='note_list'),
+    path('notes/add/', views.note_create, name='note_create'),
+    path('notes/<int:pk>/', views.note_detail, name='note_detail'),
+    path('notes/<int:pk>/edit/', views.note_update, name='note_update'),
+    path('notes/<int:pk>/delete/', views.note_delete, name='note_delete'),
+    # Notebook URLs
+    path('notebooks/', views.notebook_list, name='notebook_list'),
+    path('notebooks/add/', views.notebook_create, name='notebook_create'),
+    path('notebooks/<int:pk>/edit/', views.notebook_update, name='notebook_update'),
+    path('notebooks/<int:pk>/delete/', views.notebook_delete, name='notebook_delete'),
+    # Tag URLs
+    path('tags/', views.tag_list, name='tag_list'),
+    path('tags/add/', views.tag_create, name='tag_create'),
+    path('tags/<int:pk>/edit/', views.tag_update, name='tag_update'),
+    path('tags/<int:pk>/delete/', views.tag_delete, name='tag_delete'),
+    # Project URLs
+    path('projects/', views.project_list, name='project_list'),
+    path('projects/add/', views.project_create, name='project_create'),
+    path('projects/<int:pk>/', views.project_detail, name='project_detail'),
+    path('projects/<int:pk>/edit/', views.project_update, name='project_update'),
+    path('projects/<int:pk>/delete/', views.project_delete, name='project_delete'),
+    path('projects/<int:pk>/toggle-template/', views.project_toggle_template, name='project_toggle_template'),
+    # Drawing URLs
+    path('drawings/', views.drawing_list, name='drawing_list'),
+    path('drawings/add/', views.drawing_create, name='drawing_create'),
+    path('drawings/<int:pk>/', views.drawing_detail, name='drawing_detail'),
+    path('drawings/<int:pk>/canvas/', views.drawing_canvas, name='drawing_canvas'),
+    path('drawings/<int:pk>/save/', views.drawing_save, name='drawing_save'),
+    path('drawings/<int:pk>/delete/', views.drawing_delete, name='drawing_delete'),
+    # Search URL
+    path('search/', views.search, name='search'),
 ]
 

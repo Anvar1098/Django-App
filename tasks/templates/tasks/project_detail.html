@@ -1,0 +1,262 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ project.name }} - ToDo App{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="mb-0">
+            <i class="bi bi-folder2-open"></i> Project Details
+        </h3>
+        <div class="btn-group" role="group">
+            <a href="{% url 'project_update' project.id %}" class="btn btn-warning btn-sm">
+                <i class="bi bi-pencil"></i> Edit
+            </a>
+            <a href="{% url 'project_toggle_template' project.id %}" class="btn btn-info btn-sm">
+                <i class="bi bi-{% if project.is_template %}file-earmark-x{% else %}file-earmark-text{% endif %}"></i> 
+                {% if project.is_template %}Remove Template{% else %}Mark as Template{% endif %}
+            </a>
+            <a href="{% url 'project_delete' project.id %}" class="btn btn-danger btn-sm">
+                <i class="bi bi-trash"></i> Delete
+            </a>
+            <a href="{% url 'project_list' %}" class="btn btn-secondary btn-sm">
+                <i class="bi bi-arrow-left"></i> Back
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <div style="width: 50px; height: 50px; background: {{ project.color }}; border-radius: 8px;"></div>
+            <div>
+                <h4 class="mb-0">{{ project.name }}</h4>
+                {% if project.is_template %}
+                    <span class="badge bg-info"><i class="bi bi-file-earmark-text"></i> Template</span>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <strong>Status:</strong>
+                <span class="badge 
+                    {% if project.status == 'ACTIVE' %}bg-success
+                    {% elif project.status == 'COMPLETED' %}bg-primary
+                    {% elif project.status == 'ON_HOLD' %}bg-warning
+                    {% elif project.status == 'CANCELLED' %}bg-danger
+                    {% else %}bg-secondary{% endif %} ms-2">
+                    {{ project.get_status_display }}
+                </span>
+            </div>
+            <div class="col-md-6">
+                <strong>Progress:</strong>
+                <span class="ms-2">{{ progress_percentage }}% ({{ completed_tasks }}/{{ total_tasks }} tasks)</span>
+            </div>
+        </div>
+        
+        {% if project.start_date or project.end_date %}
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    {% if project.start_date %}
+                        <strong>Start Date:</strong> {{ project.start_date|date:"F d, Y" }}
+                    {% endif %}
+                </div>
+                <div class="col-md-6">
+                    {% if project.end_date %}
+                        <strong>End Date:</strong> {{ project.end_date|date:"F d, Y" }}
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+        
+        {% if project.description %}
+            <div class="mb-3">
+                <strong>Description:</strong>
+                <div class="mt-2">{{ project.description|safe }}</div>
+            </div>
+        {% endif %}
+        
+        <!-- Progress Bar -->
+        {% if total_tasks > 0 %}
+            <div class="mb-4">
+                <div class="progress" style="height: 20px;">
+                    <div class="progress-bar" role="progressbar" 
+                         style="width: {{ progress_percentage }}%;"
+                         aria-valuenow="{{ progress_percentage }}" 
+                         aria-valuemin="0" 
+                         aria-valuemax="100">
+                        {{ progress_percentage }}%
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Tasks Section -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+            <i class="bi bi-list-task"></i> Tasks ({{ total_tasks }})
+        </h5>
+        <a href="{% url 'task_create' %}?project={{ project.id }}" class="btn btn-success btn-sm">
+            <i class="bi bi-plus-circle"></i> Add Task
+        </a>
+    </div>
+    <div class="card-body">
+        {% if tasks %}
+            <div class="list-group">
+                {% for task in tasks %}
+                    <a href="{% url 'task_detail' task.id %}" class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1">
+                                    {% if task.is_completed %}
+                                        <s>{{ task.title }}</s>
+                                    {% else %}
+                                        {{ task.title }}
+                                    {% endif %}
+                                </h6>
+                                <small class="text-muted">
+                                    <span class="badge bg-{% if task.priority == 'URGENT' %}danger{% elif task.priority == 'HIGH' %}warning{% elif task.priority == 'MEDIUM' %}info{% else %}secondary{% endif %}">
+                                        {{ task.get_priority_display }}
+                                    </span>
+                                    <span class="badge bg-{% if task.status == 'COMPLETED' %}success{% elif task.status == 'IN_PROGRESS' %}info{% elif task.status == 'CANCELLED' %}secondary{% else %}warning{% endif %}">
+                                        {{ task.get_status_display }}
+                                    </span>
+                                </small>
+                            </div>
+                            {% if task.due_date %}
+                                <small class="text-muted">{{ task.due_date|date:"M d, Y" }}</small>
+                            {% endif %}
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="text-muted text-center py-3">
+                <i class="bi bi-list-task"></i> No tasks in this project yet.
+                <a href="{% url 'task_create' %}?project={{ project.id }}">Create one</a>
+            </p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Linked Notes Section -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="bi bi-journal-text"></i> Linked Notes
+            <a href="{% url 'note_create' %}?project={{ project.id }}" class="btn btn-success btn-sm float-end">
+                <i class="bi bi-plus-circle"></i> Add Note
+            </a>
+        </h5>
+    </div>
+    <div class="card-body">
+        {% if linked_notes %}
+            <div class="list-group">
+                {% for note in linked_notes %}
+                    <a href="{% url 'note_detail' note.id %}" class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">{{ note.title }}</h6>
+                            <small class="text-muted">{{ note.updated_at|date:"M d, Y H:i" }}</small>
+                        </div>
+                        <p class="mb-1 small text-muted">{{ note.content|striptags|truncatewords:20 }}</p>
+                    </a>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="text-muted text-center py-3">
+                <i class="bi bi-journal"></i> No notes linked to this project yet.
+            </p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Attachments Section -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="bi bi-paperclip"></i> Attachments
+        </h5>
+    </div>
+    <div class="card-body">
+        {% if attachments %}
+            <div class="list-group">
+                {% for attachment in attachments %}
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center gap-3">
+                                {% if attachment.is_image %}
+                                    <img src="{{ attachment.file.url }}" alt="{{ attachment.file_name }}" 
+                                         class="img-thumbnail" style="max-width: 50px; max-height: 50px; object-fit: cover;">
+                                {% elif attachment.is_pdf %}
+                                    <i class="bi bi-file-pdf text-danger" style="font-size: 1.5rem;"></i>
+                                {% else %}
+                                    <i class="bi bi-file-earmark text-secondary" style="font-size: 1.5rem;"></i>
+                                {% endif %}
+                                <div>
+                                    <strong>{{ attachment.file_name }}</strong>
+                                    <br>
+                                    <small class="text-muted">
+                                        {{ attachment.get_file_size_display }} • 
+                                        {{ attachment.uploaded_at|date:"M d, Y H:i" }}
+                                    </small>
+                                </div>
+                            </div>
+                            <a href="{{ attachment.file.url }}" target="_blank" class="btn btn-primary btn-sm">
+                                <i class="bi bi-download"></i> Download
+                            </a>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="text-muted text-center py-3">
+                <i class="bi bi-paperclip"></i> No attachments yet.
+            </p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Drawings Section -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="bi bi-pencil-square"></i> Drawings
+            <a href="{% url 'drawing_create' %}?project={{ project.id }}" class="btn btn-success btn-sm float-end">
+                <i class="bi bi-plus-circle"></i> Add Drawing
+            </a>
+        </h5>
+    </div>
+    <div class="card-body">
+        {% if drawings %}
+            <div class="row g-3">
+                {% for drawing in drawings %}
+                    <div class="col-md-4">
+                        <div class="card">
+                            {% if drawing.image %}
+                                <img src="{{ drawing.image.url }}" alt="{{ drawing.name }}" class="card-img-top" style="max-height: 150px; object-fit: contain;">
+                            {% else %}
+                                <div class="card-img-top bg-light d-flex align-items-center justify-content-center" style="height: 150px;">
+                                    <i class="bi bi-image text-muted" style="font-size: 2rem;"></i>
+                                </div>
+                            {% endif %}
+                            <div class="card-body">
+                                <h6 class="card-title">{{ drawing.name }}</h6>
+                                <a href="{% url 'drawing_detail' drawing.id %}" class="btn btn-sm btn-primary">
+                                    <i class="bi bi-eye"></i> View
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="text-muted text-center py-3">
+                <i class="bi bi-pencil-square"></i> No drawings yet.
+            </p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+

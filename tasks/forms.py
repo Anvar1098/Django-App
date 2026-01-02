@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth.models import User
-from .models import Task, Category, Comment, UserProfile
+from tinymce.widgets import TinyMCE
+from .models import Task, Category, Comment, UserProfile, Note, Notebook, Tag, Project, Drawing
 
 class TaskForm(forms.ModelForm):
     due_date = forms.DateTimeField(
@@ -15,24 +16,27 @@ class TaskForm(forms.ModelForm):
     
     class Meta:
         model = Task
-        fields = ['title', 'description', 'due_date', 'priority', 'status', 'category', 'parent_task', 'reminder_days_before', 'email_reminder']
+        fields = ['title', 'description', 'due_date', 'priority', 'status', 'project', 'category', 'parent_task', 'reminder_days_before', 'email_reminder']
         widgets = {
             'title': forms.TextInput(attrs={
                 'class': 'form-control',
                 'placeholder': 'Enter task title...',
                 'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
             }),
-            'description': forms.Textarea(attrs={
+            'description': TinyMCE(attrs={
+                'cols': 80,
+                'rows': 10,
                 'class': 'form-control',
-                'placeholder': 'Enter task description (optional)...',
-                'rows': 4,
-                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box; resize: vertical;'
             }),
             'priority': forms.Select(attrs={
                 'class': 'form-control',
                 'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
             }),
             'status': forms.Select(attrs={
+                'class': 'form-control',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+            'project': forms.Select(attrs={
                 'class': 'form-control',
                 'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
             }),
@@ -62,8 +66,10 @@ class TaskForm(forms.ModelForm):
         if self.instance and self.instance.due_date:
             # Format datetime for datetime-local input
             self.initial['due_date'] = self.instance.due_date.strftime('%Y-%m-%dT%H:%M')
-        # Filter categories by user
+        # Filter categories and projects by user
         if user:
+            self.fields['project'].queryset = Project.objects.filter(user=user)
+            self.fields['project'].empty_label = "No Project"
             self.fields['category'].queryset = Category.objects.filter(user=user)
             self.fields['category'].empty_label = "No Category"
             # Filter parent tasks by user and exclude current task and its descendants
@@ -167,4 +173,184 @@ class UserProfileForm(forms.ModelForm):
                 'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
             }),
         }
+
+class NoteForm(forms.ModelForm):
+    """Form for creating/editing notes"""
+    class Meta:
+        model = Note
+        fields = ['title', 'content', 'notebook', 'tags', 'linked_task', 'linked_project', 'diagram_code', 'diagram_type', 'is_pinned', 'is_archived']
+        widgets = {
+            'title': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Enter note title...',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+            'content': TinyMCE(attrs={
+                'cols': 80,
+                'rows': 15,
+                'class': 'form-control',
+            }),
+            'notebook': forms.Select(attrs={
+                'class': 'form-control',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+            'tags': forms.SelectMultiple(attrs={
+                'class': 'form-control',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box; height: 120px;'
+            }),
+            'linked_task': forms.Select(attrs={
+                'class': 'form-control',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+            'linked_project': forms.Select(attrs={
+                'class': 'form-control',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+            'is_pinned': forms.CheckboxInput(attrs={
+                'class': 'form-check-input',
+                'style': 'width: 20px; height: 20px; cursor: pointer;'
+            }),
+            'is_archived': forms.CheckboxInput(attrs={
+                'class': 'form-check-input',
+                'style': 'width: 20px; height: 20px; cursor: pointer;'
+            }),
+            'diagram_code': forms.Textarea(attrs={
+                'class': 'form-control',
+                'placeholder': 'Enter Mermaid diagram code...',
+                'rows': 10,
+                'style': 'font-family: monospace; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; width: 100%; box-sizing: border-box;'
+            }),
+            'diagram_type': forms.Select(attrs={
+                'class': 'form-control',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+        }
+    
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop('user', None)
+        super().__init__(*args, **kwargs)
+        if user:
+            self.fields['notebook'].queryset = Notebook.objects.filter(user=user)
+            self.fields['notebook'].empty_label = "No Notebook"
+            self.fields['tags'].queryset = Tag.objects.filter(user=user)
+            self.fields['linked_task'].queryset = Task.objects.filter(user=user)
+            self.fields['linked_task'].empty_label = "No Linked Task"
+            self.fields['linked_project'].queryset = Project.objects.filter(user=user)
+            self.fields['linked_project'].empty_label = "No Linked Project"
+
+class NotebookForm(forms.ModelForm):
+    """Form for creating/editing notebooks"""
+    class Meta:
+        model = Notebook
+        fields = ['name', 'color']
+        widgets = {
+            'name': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Enter notebook name...',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+            'color': forms.TextInput(attrs={
+                'type': 'color',
+                'class': 'form-control form-control-color',
+                'style': 'width: 80px; height: 50px; cursor: pointer;'
+            }),
+        }
+
+class TagForm(forms.ModelForm):
+    """Form for creating/editing tags"""
+    class Meta:
+        model = Tag
+        fields = ['name', 'color']
+        widgets = {
+            'name': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Enter tag name...',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+            'color': forms.TextInput(attrs={
+                'type': 'color',
+                'class': 'form-control form-control-color',
+                'style': 'width: 80px; height: 50px; cursor: pointer;'
+            }),
+        }
+
+class ProjectForm(forms.ModelForm):
+    """Form for creating/editing projects"""
+    class Meta:
+        model = Project
+        fields = ['name', 'description', 'status', 'start_date', 'end_date', 'color', 'is_template']
+        widgets = {
+            'name': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Enter project name...',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+            'description': TinyMCE(attrs={
+                'cols': 80,
+                'rows': 10,
+                'class': 'form-control',
+            }),
+            'status': forms.Select(attrs={
+                'class': 'form-control',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+            'start_date': forms.DateInput(attrs={
+                'type': 'date',
+                'class': 'form-control',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+            'end_date': forms.DateInput(attrs={
+                'type': 'date',
+                'class': 'form-control',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+            'color': forms.TextInput(attrs={
+                'type': 'color',
+                'class': 'form-control form-control-color',
+                'style': 'width: 80px; height: 50px; cursor: pointer;'
+            }),
+            'is_template': forms.CheckboxInput(attrs={
+                'class': 'form-check-input',
+                'style': 'width: 20px; height: 20px; cursor: pointer;'
+            }),
+        }
+
+class DrawingForm(forms.ModelForm):
+    """Form for creating/editing drawings"""
+    class Meta:
+        model = Drawing
+        fields = ['name', 'task', 'note', 'project']
+        widgets = {
+            'name': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Enter drawing name...',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+            'task': forms.Select(attrs={
+                'class': 'form-control',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+            'note': forms.Select(attrs={
+                'class': 'form-control',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+            'project': forms.Select(attrs={
+                'class': 'form-control',
+                'style': 'padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; width: 100%; box-sizing: border-box;'
+            }),
+        }
+    
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop('user', None)
+        super().__init__(*args, **kwargs)
+        if user:
+            self.fields['task'].queryset = Task.objects.filter(user=user)
+            self.fields['task'].empty_label = "No Linked Task"
+            self.fields['task'].required = False
+            self.fields['note'].queryset = Note.objects.filter(user=user)
+            self.fields['note'].empty_label = "No Linked Note"
+            self.fields['note'].required = False
+            self.fields['project'].queryset = Project.objects.filter(user=user)
+            self.fields['project'].empty_label = "No Linked Project"
+            self.fields['project'].required = False
 

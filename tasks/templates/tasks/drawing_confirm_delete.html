@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Drawing - ToDo App{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="mb-0 text-danger">
+            <i class="bi bi-exclamation-triangle"></i> Delete Drawing
+        </h3>
+    </div>
+    <div class="card-body">
+        <div class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle"></i> <strong>Warning!</strong> This action cannot be undone.
+        </div>
+        
+        <p>Are you sure you want to delete the drawing <strong>"{{ drawing.name }}"</strong>?</p>
+        
+        {% if drawing.image %}
+            <div class="text-center mb-3">
+                <img src="{{ drawing.image.url }}" alt="{{ drawing.name }}" class="img-fluid rounded" style="max-width: 300px;">
+            </div>
+        {% endif %}
+        
+        <form method="post">
+            {% csrf_token %}
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-danger">
+                    <i class="bi bi-trash"></i> Yes, Delete Drawing
+                </button>
+                <a href="{% url 'drawing_detail' drawing.id %}" class="btn btn-secondary">
+                    <i class="bi bi-arrow-left"></i> Cancel
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+

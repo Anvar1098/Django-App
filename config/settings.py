@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'crispy_forms',
     'crispy_bootstrap5',
     'django_filters',
+    'tinymce',
     'tasks',
 ]
 
@@ -111,3 +112,40 @@ EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'  # Console back
 
 # Site URL for email links
 SITE_URL = 'http://127.0.0.1:8000' if USE_LOCAL_DB else config('SITE_URL', default='')
+
+# TinyMCE Configuration
+TINYMCE_API_KEY = 'mb09a33mtfgzr8p38t7vylumvy2pf99tuk1jbn4rkfrmnedu'
+# Configure django-tinymce to use API key
+TINYMCE_JS_URL = f'https://cdn.tiny.cloud/1/{TINYMCE_API_KEY}/tinymce/6/tinymce.min.js'
+TINYMCE_DEFAULT_CONFIG = {
+    'height': 300,
+    'width': '100%',
+    'cleanup_on_startup': True,
+    'custom_undo_redo_levels': 20,
+    'selector': 'textarea',
+    'theme': 'silver',
+    'plugins': '''
+        textcolor save link image media preview codesample contextmenu
+        table code lists fullscreen insertdatetime nonbreaking
+        contextmenu directionality searchreplace wordcount visualblocks
+        visualchars code fullscreen autolink lists charmap print hr
+        anchor pagebreak
+    ''',
+    'toolbar1': '''
+        fullscreen preview bold italic underline | fontselect,
+        fontsizeselect | forecolor backcolor | alignleft alignright |
+        aligncenter alignjustify | indent outdent | bullist numlist table |
+        | link image media | codesample |
+    ''',
+    'toolbar2': '''
+        visualblocks visualchars |
+        charmap hr pagebreak nonbreaking anchor | code |
+    ''',
+    'contextmenu': 'formats | link image',
+    'menubar': True,
+    'statusbar': True,
+    'branding': False,
+    'resize': True,
+    'image_advtab': True,
+    'content_style': 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
+}

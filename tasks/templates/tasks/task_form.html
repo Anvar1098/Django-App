@@ -1,6 +1,11 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}{% if task %}Edit Task{% else %}Add Task{% endif %} - ToDo App{% endblock %}
+
+{% block extra_css %}
+{{ form.media }}
+{% endblock %}
 
 {% block content %}
 <div class="card">

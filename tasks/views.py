@@ -1,14 +1,15 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import login
 from django.contrib.auth.forms import UserCreationForm
-from django.db.models import Q
+from django.db.models import Q, Count
 from django.utils import timezone
 from django.core.mail import send_mail
 from django.conf import settings
 from datetime import datetime, timedelta
-from .models import Task, Category, Comment, ActivityLog, Notification, UserProfile
-from .forms import TaskForm, CategoryForm, CommentForm, UserEditForm, UserProfileForm
+from .models import Task, Category, Comment, ActivityLog, Notification, UserProfile, Attachment, Note, Notebook, Tag, Project, Drawing
+from .forms import TaskForm, CategoryForm, CommentForm, UserEditForm, UserProfileForm, NoteForm, NotebookForm, TagForm, ProjectForm, DrawingForm
 
 
 def log_activity(task, user, action_type, description):
@@ -100,11 +101,13 @@ def task_list(request):
     
     tasks = Task.objects.filter(user=request.user, parent_task__isnull=True)
     categories = Category.objects.filter(user=request.user)
+    projects = Project.objects.filter(user=request.user)
     unread_notifications = Notification.objects.filter(user=request.user, is_read=False).count()
     
     # Get filter parameters from GET request
     search_query = request.GET.get('search', '').strip()
     category_id = request.GET.get('category', '')
+    project_id = request.GET.get('project', '')
     status_filter = request.GET.get('status', '')
     priority_filter = request.GET.get('priority', '')
     due_date_filter = request.GET.get('due_date', '')
@@ -119,14 +122,21 @@ def task_list(request):
             Q(description__icontains=search_query)
         )
     
-    # Filter by category
-    if category_id:
-        if category_id == 'none':
-            tasks = tasks.filter(category__isnull=True)
-        else:
-            tasks = tasks.filter(category_id=category_id)
-    
-    # Filter by status
+        # Filter by category
+        if category_id:
+            if category_id == 'none':
+                tasks = tasks.filter(category__isnull=True)
+            else:
+                tasks = tasks.filter(category_id=category_id)
+        
+        # Filter by project
+        if project_id:
+            if project_id == 'none':
+                tasks = tasks.filter(project__isnull=True)
+            else:
+                tasks = tasks.filter(project_id=project_id)
+        
+        # Filter by status
     if status_filter:
         tasks = tasks.filter(status=status_filter)
     
@@ -192,19 +202,21 @@ def task_list(request):
     )
     
     return render(request, 'tasks/task_list.html', {
-        'tasks': tasks,
-        'categories': categories,
-        'search_query': search_query,
-        'selected_category': category_id,
-        'selected_status': status_filter,
-        'selected_priority': priority_filter,
-        'selected_due_date': due_date_filter,
-        'selected_completion': completion_filter,
-        'sort_by': sort_by,
-        'sort_order': sort_order,
-        'active_filters': active_filters,
-        'unread_notifications': unread_notifications,
-    })
+            'tasks': tasks,
+            'categories': categories,
+            'projects': projects,
+            'search_query': search_query,
+            'selected_category': category_id,
+            'selected_project': project_id,
+            'selected_status': status_filter,
+            'selected_priority': priority_filter,
+            'selected_due_date': due_date_filter,
+            'selected_completion': completion_filter,
+            'sort_by': sort_by,
+            'sort_order': sort_order,
+            'active_filters': active_filters,
+            'unread_notifications': unread_notifications,
+        })
 
 # Add new task
 @login_required
@@ -311,6 +323,10 @@ def task_detail(request, pk):
     comments = task.comments.all()
     activities = task.activities.all()[:20]  # Show last 20 activities
     
+    attachments = task.attachments.all()
+    linked_notes = task.linked_notes.all()
+    drawings = task.drawings.all()
+    
     return render(request, 'tasks/task_detail.html', {
         'task': task,
         'subtasks': subtasks,
@@ -320,6 +336,9 @@ def task_detail(request, pk):
         'comments': comments,
         'activities': activities,
         'comment_form': CommentForm(),
+        'attachments': attachments,
+        'linked_notes': linked_notes,
+        'drawings': drawings,
     })
 
 # Delete task
@@ -732,3 +751,548 @@ def check_and_create_task_notifications(user):
                 )
                 if task.email_reminder:
                     send_task_reminder_email(task)
+
+# Attachment Views
+@login_required
+def attachment_upload(request, task_id):
+    """Upload attachment to a task"""
+    task = get_object_or_404(Task, pk=task_id, user=request.user)
+    
+    if request.method == 'POST' and request.FILES:
+        uploaded_file = request.FILES.get('file')
+        if uploaded_file:
+            # Validate file size (10MB limit)
+            max_size = 10 * 1024 * 1024  # 10MB
+            if uploaded_file.size > max_size:
+                from django.contrib import messages
+                messages.error(request, f'File size exceeds 10MB limit. Your file is {uploaded_file.size / 1024 / 1024:.2f}MB.')
+                return redirect('task_detail', pk=task.id)
+            
+            # Get file info
+            import os
+            file_name = uploaded_file.name
+            file_size = uploaded_file.size
+            file_type = uploaded_file.content_type or os.path.splitext(file_name)[1]
+            
+            # Create attachment
+            attachment = Attachment.objects.create(
+                task=task,
+                user=request.user,
+                file=uploaded_file,
+                file_name=file_name,
+                file_size=file_size,
+                file_type=file_type
+            )
+            
+            # Log activity
+            log_activity(task, request.user, 'COMMENT_ADDED', f'Attachment "{file_name}" uploaded.')
+            
+            from django.contrib import messages
+            messages.success(request, f'File "{file_name}" uploaded successfully.')
+    
+    return redirect('task_detail', pk=task.id)
+
+@login_required
+def attachment_delete(request, attachment_id):
+    """Delete an attachment"""
+    attachment = get_object_or_404(Attachment, pk=attachment_id, user=request.user)
+    task = attachment.task
+    
+    if request.method == 'POST':
+        file_name = attachment.file_name
+        attachment.file.delete(save=False)  # Delete file from storage
+        attachment.delete()  # Delete database record
+        
+        # Log activity
+        if task:
+            log_activity(task, request.user, 'COMMENT_DELETED', f'Attachment "{file_name}" deleted.')
+        
+        from django.contrib import messages
+        messages.success(request, f'File "{file_name}" deleted successfully.')
+        
+        if task:
+            return redirect('task_detail', pk=task.id)
+    
+    return redirect('task_list')
+
+# Notes Views
+@login_required
+def note_list(request):
+    """List all notes for the user"""
+    notes = Note.objects.filter(user=request.user)
+    notebooks = Notebook.objects.filter(user=request.user)
+    tags = Tag.objects.filter(user=request.user)
+    
+    # Filtering
+    search_query = request.GET.get('search', '').strip()
+    notebook_id = request.GET.get('notebook', '')
+    tag_id = request.GET.get('tag', '')
+    show_archived = request.GET.get('archived', '') == 'true'
+    show_pinned = request.GET.get('pinned', '') == 'true'
+    
+    # Search
+    if search_query:
+        notes = notes.filter(
+            Q(title__icontains=search_query) | 
+            Q(content__icontains=search_query)
+        )
+    
+    # Filter by notebook
+    if notebook_id:
+        notes = notes.filter(notebook_id=notebook_id)
+    
+    # Filter by tag
+    if tag_id:
+        notes = notes.filter(tags__id=tag_id)
+    
+    # Filter by archived
+    if show_archived:
+        notes = notes.filter(is_archived=True)
+    else:
+        notes = notes.filter(is_archived=False)
+    
+    # Filter by pinned
+    if show_pinned:
+        notes = notes.filter(is_pinned=True)
+    
+    return render(request, 'tasks/note_list.html', {
+        'notes': notes,
+        'notebooks': notebooks,
+        'tags': tags,
+        'search_query': search_query,
+        'selected_notebook': notebook_id,
+        'selected_tag': tag_id,
+        'show_archived': show_archived,
+        'show_pinned': show_pinned,
+    })
+
+@login_required
+def note_create(request):
+    """Create a new note"""
+    if request.method == 'POST':
+        form = NoteForm(request.POST, user=request.user)
+        if form.is_valid():
+            note = form.save(commit=False)
+            note.user = request.user
+            note.save()
+            form.save_m2m()  # Save many-to-many relationships (tags)
+            return redirect('note_detail', pk=note.id)
+    else:
+        form = NoteForm(user=request.user)
+    return render(request, 'tasks/note_form.html', {'form': form})
+
+@login_required
+def note_detail(request, pk):
+    """View a single note"""
+    note = get_object_or_404(Note, pk=pk, user=request.user)
+    attachments = Attachment.objects.filter(note=note, user=request.user)
+    drawings = note.drawings.all()
+    return render(request, 'tasks/note_detail.html', {'note': note, 'attachments': attachments, 'drawings': drawings})
+
+@login_required
+def note_update(request, pk):
+    """Update an existing note"""
+    note = get_object_or_404(Note, pk=pk, user=request.user)
+    if request.method == 'POST':
+        form = NoteForm(request.POST, instance=note, user=request.user)
+        if form.is_valid():
+            form.save()
+            form.save_m2m()  # Save many-to-many relationships (tags)
+            return redirect('note_detail', pk=note.id)
+    else:
+        form = NoteForm(instance=note, user=request.user)
+    return render(request, 'tasks/note_form.html', {'form': form, 'note': note})
+
+@login_required
+def note_delete(request, pk):
+    """Delete a note"""
+    note = get_object_or_404(Note, pk=pk, user=request.user)
+    if request.method == 'POST':
+        note.delete()
+        return redirect('note_list')
+    return render(request, 'tasks/note_confirm_delete.html', {'note': note})
+
+# Notebook Views
+@login_required
+def notebook_list(request):
+    """List all notebooks"""
+    notebooks = Notebook.objects.filter(user=request.user)
+    return render(request, 'tasks/notebook_list.html', {'notebooks': notebooks})
+
+@login_required
+def notebook_create(request):
+    """Create a new notebook"""
+    if request.method == 'POST':
+        form = NotebookForm(request.POST)
+        if form.is_valid():
+            notebook = form.save(commit=False)
+            notebook.user = request.user
+            notebook.save()
+            return redirect('notebook_list')
+    else:
+        form = NotebookForm()
+    return render(request, 'tasks/notebook_form.html', {'form': form})
+
+@login_required
+def notebook_update(request, pk):
+    """Update an existing notebook"""
+    notebook = get_object_or_404(Notebook, pk=pk, user=request.user)
+    if request.method == 'POST':
+        form = NotebookForm(request.POST, instance=notebook)
+        if form.is_valid():
+            form.save()
+            return redirect('notebook_list')
+    else:
+        form = NotebookForm(instance=notebook)
+    return render(request, 'tasks/notebook_form.html', {'form': form, 'notebook': notebook})
+
+@login_required
+def notebook_delete(request, pk):
+    """Delete a notebook"""
+    notebook = get_object_or_404(Notebook, pk=pk, user=request.user)
+    if request.method == 'POST':
+        notebook.delete()
+        return redirect('notebook_list')
+    return render(request, 'tasks/notebook_confirm_delete.html', {'notebook': notebook})
+
+# Tag Views
+@login_required
+def tag_list(request):
+    """List all tags"""
+    tags = Tag.objects.filter(user=request.user)
+    return render(request, 'tasks/tag_list.html', {'tags': tags})
+
+@login_required
+def tag_create(request):
+    """Create a new tag"""
+    if request.method == 'POST':
+        form = TagForm(request.POST)
+        if form.is_valid():
+            tag = form.save(commit=False)
+            tag.user = request.user
+            tag.save()
+            return redirect('tag_list')
+    else:
+        form = TagForm()
+    return render(request, 'tasks/tag_form.html', {'form': form})
+
+@login_required
+def tag_update(request, pk):
+    """Update an existing tag"""
+    tag = get_object_or_404(Tag, pk=pk, user=request.user)
+    if request.method == 'POST':
+        form = TagForm(request.POST, instance=tag)
+        if form.is_valid():
+            form.save()
+            return redirect('tag_list')
+    else:
+        form = TagForm(instance=tag)
+    return render(request, 'tasks/tag_form.html', {'form': form, 'tag': tag})
+
+@login_required
+def tag_delete(request, pk):
+    """Delete a tag"""
+    tag = get_object_or_404(Tag, pk=pk, user=request.user)
+    if request.method == 'POST':
+        tag.delete()
+        return redirect('tag_list')
+    return render(request, 'tasks/tag_confirm_delete.html', {'tag': tag})
+
+# Project Views
+@login_required
+def project_list(request):
+    """Project dashboard - list all projects"""
+    projects = Project.objects.filter(user=request.user).annotate(
+        task_count=Count('tasks'),
+        completed_task_count=Count('tasks', filter=Q(tasks__status='COMPLETED'))
+    )
+    
+    # Filter by status
+    status_filter = request.GET.get('status', '')
+    if status_filter:
+        projects = projects.filter(status=status_filter)
+    
+    # Filter by template
+    template_filter = request.GET.get('template', '')
+    if template_filter == 'true':
+        projects = projects.filter(is_template=True)
+    elif template_filter == 'false':
+        projects = projects.filter(is_template=False)
+    
+    return render(request, 'tasks/project_list.html', {
+        'projects': projects,
+        'selected_status': status_filter,
+        'selected_template': template_filter,
+    })
+
+@login_required
+def project_create(request):
+    """Create a new project"""
+    template_id = request.GET.get('template')
+    initial_data = {}
+    templates = Project.objects.filter(user=request.user, is_template=True)
+    
+    if template_id:
+        template_project = get_object_or_404(Project, pk=template_id, user=request.user, is_template=True)
+        initial_data = {
+            'name': f"{template_project.name} (Copy)",
+            'description': template_project.description,
+            'status': 'PLANNING',
+            'color': template_project.color,
+        }
+        messages.info(request, f"Creating project from template '{template_project.name}'.")
+    
+    if request.method == 'POST':
+        form = ProjectForm(request.POST)
+        if form.is_valid():
+            project = form.save(commit=False)
+            project.user = request.user
+            project.save()
+            
+            # If creating from template, copy tasks from template
+            if template_id:
+                template_project = get_object_or_404(Project, pk=template_id, user=request.user, is_template=True)
+                for template_task in template_project.tasks.all():
+                    new_task = Task.objects.create(
+                        user=request.user,
+                        project=project,
+                        title=template_task.title,
+                        description=template_task.description,
+                        due_date=template_task.due_date,
+                        priority=template_task.priority,
+                        status='TODO',  # Reset status for new project
+                        category=template_task.category,
+                        reminder_days_before=template_task.reminder_days_before,
+                        email_reminder=template_task.email_reminder,
+                    )
+            
+            messages.success(request, f"Project '{project.name}' created successfully!")
+            return redirect('project_detail', pk=project.id)
+        else:
+            messages.error(request, "Please correct the errors below.")
+    else:
+        form = ProjectForm(initial=initial_data)
+    return render(request, 'tasks/project_form.html', {'form': form, 'templates': templates})
+
+@login_required
+def project_detail(request, pk):
+    """View project details"""
+    project = get_object_or_404(Project, pk=pk, user=request.user)
+    tasks = project.tasks.filter(parent_task__isnull=True).order_by('is_completed', '-created_at')
+    linked_notes = project.linked_notes.all()
+    attachments = project.attachments.all()
+    drawings = project.drawings.all()
+    
+    # Calculate progress
+    total_tasks = project.get_total_tasks_count()
+    completed_tasks = project.get_completed_tasks_count()
+    progress_percentage = project.get_progress_percentage()
+    
+    return render(request, 'tasks/project_detail.html', {
+        'project': project,
+        'tasks': tasks,
+        'linked_notes': linked_notes,
+        'attachments': attachments,
+        'drawings': drawings,
+        'total_tasks': total_tasks,
+        'completed_tasks': completed_tasks,
+        'progress_percentage': progress_percentage,
+    })
+
+@login_required
+def project_update(request, pk):
+    """Update a project"""
+    project = get_object_or_404(Project, pk=pk, user=request.user)
+    
+    if request.method == 'POST':
+        form = ProjectForm(request.POST, instance=project)
+        if form.is_valid():
+            form.save()
+            messages.success(request, f"Project '{project.name}' updated successfully!")
+            return redirect('project_detail', pk=project.id)
+        else:
+            messages.error(request, "Please correct the errors below.")
+    else:
+        form = ProjectForm(instance=project)
+    return render(request, 'tasks/project_form.html', {'form': form, 'project': project, 'templates': None})
+
+@login_required
+def project_delete(request, pk):
+    """Delete a project"""
+    project = get_object_or_404(Project, pk=pk, user=request.user)
+    
+    if request.method == 'POST':
+        project_name = project.name
+        project.delete()
+        messages.success(request, f"Project '{project_name}' deleted successfully. Associated tasks are now unassigned.")
+        return redirect('project_list')
+    return render(request, 'tasks/project_confirm_delete.html', {'project': project})
+
+@login_required
+def project_toggle_template(request, pk):
+    """Toggle project template status"""
+    project = get_object_or_404(Project, pk=pk, user=request.user)
+    project.is_template = not project.is_template
+    project.save()
+    
+    status = "marked as template" if project.is_template else "unmarked as template"
+    messages.success(request, f"Project '{project.name}' {status}.")
+    return redirect('project_detail', pk=project.id)
+
+# Drawing Views
+@login_required
+def drawing_list(request):
+    """List all drawings"""
+    drawings = Drawing.objects.filter(user=request.user)
+    
+    # Filter by linked item
+    task_id = request.GET.get('task')
+    note_id = request.GET.get('note')
+    project_id = request.GET.get('project')
+    
+    if task_id:
+        drawings = drawings.filter(task_id=task_id)
+    elif note_id:
+        drawings = drawings.filter(note_id=note_id)
+    elif project_id:
+        drawings = drawings.filter(project_id=project_id)
+    
+    return render(request, 'tasks/drawing_list.html', {
+        'drawings': drawings,
+    })
+
+@login_required
+def drawing_create(request):
+    """Create a new drawing (canvas page)"""
+    task_id = request.GET.get('task')
+    note_id = request.GET.get('note')
+    project_id = request.GET.get('project')
+    
+    initial_data = {}
+    if task_id:
+        task = get_object_or_404(Task, pk=task_id, user=request.user)
+        initial_data['task'] = task
+    elif note_id:
+        note = get_object_or_404(Note, pk=note_id, user=request.user)
+        initial_data['note'] = note
+    elif project_id:
+        project = get_object_or_404(Project, pk=project_id, user=request.user)
+        initial_data['project'] = project
+    
+    if request.method == 'POST':
+        form = DrawingForm(request.POST, user=request.user, initial=initial_data)
+        if form.is_valid():
+            drawing = form.save(commit=False)
+            drawing.user = request.user
+            # Image will be saved via AJAX from canvas
+            drawing.save()
+            messages.success(request, f"Drawing '{drawing.name}' created successfully!")
+            return redirect('drawing_canvas', pk=drawing.id)
+        else:
+            messages.error(request, "Please correct the errors below.")
+    else:
+        form = DrawingForm(user=request.user, initial=initial_data)
+    return render(request, 'tasks/drawing_form.html', {'form': form})
+
+@login_required
+def drawing_canvas(request, pk):
+    """Drawing canvas page"""
+    drawing = get_object_or_404(Drawing, pk=pk, user=request.user)
+    return render(request, 'tasks/drawing_canvas.html', {'drawing': drawing})
+
+@login_required
+def drawing_save(request, pk):
+    """Save drawing from canvas (AJAX endpoint)"""
+    if request.method == 'POST':
+        drawing = get_object_or_404(Drawing, pk=pk, user=request.user)
+        # Image data will be sent as base64 and converted to image
+        from django.core.files.base import ContentFile
+        import base64
+        
+        image_data = request.POST.get('image_data', '')
+        if image_data:
+            # Remove data URL prefix
+            format, imgstr = image_data.split(';base64,')
+            ext = format.split('/')[-1]
+            data = ContentFile(base64.b64decode(imgstr), name=f'{drawing.name}.{ext}')
+            drawing.image = data
+            drawing.save()
+            return JsonResponse({'success': True, 'message': 'Drawing saved successfully!'})
+        return JsonResponse({'success': False, 'message': 'No image data provided'}, status=400)
+    return JsonResponse({'success': False, 'message': 'Invalid request'}, status=405)
+
+@login_required
+def drawing_detail(request, pk):
+    """View drawing details"""
+    drawing = get_object_or_404(Drawing, pk=pk, user=request.user)
+    return render(request, 'tasks/drawing_detail.html', {'drawing': drawing})
+
+@login_required
+def drawing_delete(request, pk):
+    """Delete a drawing"""
+    drawing = get_object_or_404(Drawing, pk=pk, user=request.user)
+    if request.method == 'POST':
+        drawing_name = drawing.name
+        drawing.delete()
+        messages.success(request, f"Drawing '{drawing_name}' deleted successfully!")
+        return redirect('drawing_list')
+    return render(request, 'tasks/drawing_confirm_delete.html', {'drawing': drawing})
+
+# Unified Search View
+@login_required
+def search(request):
+    """Unified search across tasks, notes, and projects"""
+    query = request.GET.get('q', '').strip()
+    content_type = request.GET.get('type', '')  # 'task', 'note', 'project', or '' for all
+    
+    results = {
+        'tasks': [],
+        'notes': [],
+        'projects': [],
+    }
+    total_count = 0
+    
+    if query:
+        # Search tasks
+        if not content_type or content_type == 'task':
+            tasks = Task.objects.filter(
+                user=request.user,
+                parent_task__isnull=True
+            ).filter(
+                Q(title__icontains=query) | 
+                Q(description__icontains=query)
+            ).select_related('category', 'project')[:20]
+            results['tasks'] = tasks
+            total_count += tasks.count()
+        
+        # Search notes
+        if not content_type or content_type == 'note':
+            notes = Note.objects.filter(
+                user=request.user
+            ).filter(
+                Q(title__icontains=query) | 
+                Q(content__icontains=query)
+            ).select_related('notebook', 'linked_task', 'linked_project').prefetch_related('tags')[:20]
+            results['notes'] = notes
+            total_count += notes.count()
+        
+        # Search projects
+        if not content_type or content_type == 'project':
+            projects = Project.objects.filter(
+                user=request.user
+            ).filter(
+                Q(name__icontains=query) | 
+                Q(description__icontains=query)
+            )[:20]
+            results['projects'] = projects
+            total_count += projects.count()
+    
+    return render(request, 'tasks/search_results.html', {
+        'query': query,
+        'content_type': content_type,
+        'results': results,
+        'total_count': total_count,
+        'task_count': len(results['tasks']),
+        'note_count': len(results['notes']),
+        'project_count': len(results['projects']),
+    })
